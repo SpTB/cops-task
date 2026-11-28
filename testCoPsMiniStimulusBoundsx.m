@@ -14,10 +14,12 @@ writeMock(mockDir, 'Screen', [
     "function varargout = Screen(command, varargin)"
     "global COPS_MINI_STIMULUS_TEST"
     "global COPS_MINI_PIXELS_TEST"
+    "global COPS_MINI_IMAGES_TEST"
     "switch lower(command)"
     "case 'maketexture'"
     "    COPS_MINI_STIMULUS_TEST = COPS_MINI_STIMULUS_TEST + 1;"
     "    COPS_MINI_PIXELS_TEST(end+1) = double(varargin{2}(1,end));"
+    "    COPS_MINI_IMAGES_TEST{end+1} = varargin{2};"
     "    varargout = {COPS_MINI_STIMULUS_TEST};"
     "case 'preloadtextures'"
     "    varargout = {true, true(size(varargin{2}))};"
@@ -43,13 +45,16 @@ assert(strcmp(fileparts(mockDir), fileparts(tempname)), ...
 rmdir(mockDir, 's');
 clear global COPS_MINI_STIMULUS_TEST
 clear global COPS_MINI_PIXELS_TEST
+clear global COPS_MINI_IMAGES_TEST
 end
 
 function setup(~)
 global COPS_MINI_STIMULUS_TEST
 global COPS_MINI_PIXELS_TEST
+global COPS_MINI_IMAGES_TEST
 COPS_MINI_STIMULUS_TEST = 0;
 COPS_MINI_PIXELS_TEST = [];
+COPS_MINI_IMAGES_TEST = {};
 end
 
 function testFullHdCanvasContainsSingleAndPairedTargets(testCase)
@@ -74,8 +79,39 @@ verifyStimulusBounds(testCase,[0 0 1920 1080],2);
 verifyGreaterThan(testCase,numel(unique(COPS_MINI_PIXELS_TEST(1:5))),1);
 end
 
-function verifyStimulusBounds(testCase, logicalRect, practice)
+function testStaticBackgroundColorsReachGeneratedPixels(testCase)
+global COPS_MINI_IMAGES_TEST
+for background=[-1 0]
+    for color={0,255,[0 64 255]}
+        COPS_MINI_IMAGES_TEST={};
+        overrides=struct('background_noise_lvl',background,'solidBackgroundColor',color{1});
+        verifyStimulusBounds(testCase,[0 0 1920 1080],false,overrides);
+        expected=color{1};
+        if isscalar(expected), expected=repmat(expected,1,3); end
+        for i=1:numel(COPS_MINI_IMAGES_TEST)
+            image=COPS_MINI_IMAGES_TEST{i};
+            verifyEqual(testCase,double(reshape(image(1,end,:),1,3)),expected);
+        end
+    end
+end
+end
+
+function testSolidColorDoesNotReplaceDynamicBackground(testCase)
+global COPS_MINI_IMAGES_TEST
+global COPS_MINI_PIXELS_TEST
+overrides=struct('solidBackgroundColor',[0 64 255]);
+verifyStimulusBounds(testCase,[0 0 1920 1080],2,overrides);
+verifyGreaterThan(testCase,numel(unique(COPS_MINI_PIXELS_TEST(1:5))),1);
+for i=1:numel(COPS_MINI_IMAGES_TEST)
+    image=COPS_MINI_IMAGES_TEST{i};
+    corner=reshape(image(1,end,:),1,3);
+    verifyEqual(testCase,corner,repmat(corner(1),1,3));
+end
+end
+
+function verifyStimulusBounds(testCase, logicalRect, practice, overrides)
 if nargin < 3, practice = false; end
+if nargin < 4, overrides = struct(); end
 repoRoot = testCase.TestData.repoRoot;
 stimulusDir = fullfile(repoRoot, 'test_data', 'test_stim', 'face_fn_0021_sample_03');
 reference = load(fullfile(stimulusDir, 'noise1', 'full', 'full_0001.mat'), 'full_tp');
@@ -94,6 +130,8 @@ if practice == 2
     graph.target_visibility = 0.35;
 end
 graph.scaleTextureOnDraw = true;
+fields=fieldnames(overrides);
+for i=1:numel(fields), graph.(fields{i})=overrides.(fields{i}); end
 ctl = ex.exp.CoPs.ctl;
 ctl.nsteps = 4;
 ctl.circle_target_loc = false;
@@ -128,6 +166,9 @@ for targetCount = 1:2
     verifyEqual(testCase, timing.nTextures, ctl.nsteps + 1);
     expectedGray = round(min(254, max(1, mean(double(reference.full_tp(:)), 'omitnan'))));
     if practice == 1, expectedGray = 128; end
+    if graph.background_noise_lvl <= 0 && isfield(graph,'solidBackgroundColor')
+        expectedGray=round(mean(graph.solidBackgroundColor));
+    end
     verifyEqual(testCase, positions(1).nullBackgroundGray, expectedGray);
     for target = 1:targetCount
         targetName = sprintf('targ%d', target);

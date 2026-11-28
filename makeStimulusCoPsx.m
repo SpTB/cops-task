@@ -61,6 +61,15 @@ fixed_background_trial = (background_noise_lvl == 0);
 no_background_trial = (background_noise_lvl == -1);
 dynamic_background_trial = isfinite(background_noise_lvl) && ...
     background_noise_lvl ~= 0 && background_noise_lvl ~= -1;
+solid_background_color = [];
+if (fixed_background_trial || no_background_trial) && ...
+        isfield(graph,'solidBackgroundColor') && ~isempty(graph.solidBackgroundColor)
+    validateattributes(graph.solidBackgroundColor,{'numeric'},{'vector','real','finite','>=',0,'<=',255});
+    if ~ismember(numel(graph.solidBackgroundColor),[1 3])
+        error('makeStimulusCoPsx:BackgroundColor','solidBackgroundColor must be a grayscale scalar or [R G B].');
+    end
+    solid_background_color = round(double(graph.solidBackgroundColor(:)'));
+end
 circle_target_loc = ctl.circle_target_loc;
 target_num = ctl.target_num;
 nsteps = ctl.nsteps;
@@ -279,7 +288,9 @@ for j = 1:nsteps+1 %add last image being same as first but with circles
     timingInfo.stepExtractSec(j) = toc(extractTimer);
 
     backgroundPrepTimer = tic;
-    if no_background_trial
+    if ~isempty(solid_background_color)
+        background_img = ones(size(target_img)) * mean(solid_background_color);
+    elseif no_background_trial
         background_img = localGrayBackgroundLikeTarget(target_img);
         if isfield(graph,'nullBackgroundGray')
             validateattributes(graph.nullBackgroundGray,{'numeric'},{'scalar','real','finite','>=',1,'<=',254});
@@ -363,6 +374,13 @@ for j = 1:nsteps+1 %add last image being same as first but with circles
     else
         comb_tex_raw = background + target;
     end
+    if numel(solid_background_color) == 3
+        % Add background chroma through the same masks; targets stay grayscale.
+        background_weight = inv_mask;
+        if target_num == 2, background_weight = background_weight .* inv_mask2; end
+        color_offset = reshape(solid_background_color-mean(solid_background_color),1,1,3);
+        comb_tex_raw = comb_tex_raw + background_weight .* color_offset;
+    end
     timingInfo.stepBlendSec(j) = toc(blendTimer);
 
     compositeNormTimer = tic;
@@ -378,12 +396,21 @@ for j = 1:nsteps+1 %add last image being same as first but with circles
     % Add circle indicators if requested
     circleTimer = tic;
     if use_circles
+        % The legacy circle helpers accept grayscale input.
+        circle_image = comb_tex;
+        if numel(solid_background_color) == 3, circle_image = zeros(img_height,img_width); end
         if target_num == 2
             % Use the converted pixel coordinates for circles
-            comb_tex = circles_mat(comb_tex, pixel_x1, pixel_y1, pixel_x2, pixel_y2, radius, 1, 1);
+            circle_image = circles_mat(circle_image, pixel_x1, pixel_y1, pixel_x2, pixel_y2, radius, 1, 1);
         else
             % Use the converted pixel coordinates for circle
-            comb_tex = circle_mat(comb_tex, pixel_x1, pixel_y1, radius, 1, 1);
+            circle_image = circle_mat(circle_image, pixel_x1, pixel_y1, radius, 1, 1);
+        end
+        if numel(solid_background_color) == 3
+            circle_mask = repmat(circle_image(:,:,1)>0,1,1,3);
+            comb_tex(circle_mask) = double(circle_image(circle_mask));
+        else
+            comb_tex = circle_image;
         end
     end
     timingInfo.stepCircleSec(j) = toc(circleTimer);
@@ -432,11 +459,13 @@ for j = 1:nsteps+1 %add last image being same as first but with circles
     clipRgbTimer = tic;
     % Keep source luminance stable unless explicitly restoring the old
     % dynamic-background per-step normalization for comparison.
-    comb_tex_res = clip(comb_tex_res, 1, 254);
-    if max(comb_tex_res(:))>254
+    min_color = 1; max_color = 254;
+    if ~isempty(solid_background_color), min_color = 0; max_color = 255; end
+    comb_tex_res = clip(comb_tex_res, min_color, max_color);
+    if max(comb_tex_res(:))>max_color
         % error('too white')
         keyboard
-    elseif min(comb_tex_res(:)) < 1
+    elseif min(comb_tex_res(:)) < min_color
         % error('too black')
         keyboard
     end
@@ -507,11 +536,13 @@ for j = 1:nsteps+1 %add last image being same as first but with circles
     end
     % Store additional info
     targPositions(j).step = j;
+    targPositions(j).solidBackgroundColor = solid_background_color;
     % Match the rendered null-condition gray for this same source texture.
     nullGray = mean(double(target_img(:)), 'omitnan');
     if no_background_trial && isfield(graph,'nullBackgroundGray'), nullGray = graph.nullBackgroundGray; end
     if ~isfinite(nullGray), nullGray = 0; end
-    targPositions(j).nullBackgroundGray = round(min(254, max(1, nullGray)));
+    if ~isempty(solid_background_color), nullGray = mean(solid_background_color); end
+    targPositions(j).nullBackgroundGray = round(min(max_color, max(min_color, nullGray)));
     targPositions(j).image_idx = target_idx;
     targPositions(j).targetRotationDeg = 90 * target_rotation_k;
     targPositions(j).backgroundRotationDeg = 90 * background_rotation_k;

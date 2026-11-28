@@ -1,0 +1,54 @@
+{
+  "source": "f1_v3.ai",
+  "coordinate_system": "top-left PDF points",
+  "crops": {
+    "task_overview": [
+      0,
+      0,
+      153,
+      153.946
+    ],
+    "task_display": [
+      26.1,
+      14.8,
+      116.8,
+      105.5
+    ],
+    "stimulus_construction": [
+      153,
+      0,
+      259.5,
+      153.946
+    ],
+    "trial_example": [
+      259.5,
+      0,
+      464,
+      153.946
+    ],
+    "task_learning": [
+      464,
+      0,
+      595.276,
+      153.946
+    ]
+  },
+  "embedded_images": {
+    "landscape_raster.png": [
+      200,
+      200
+    ],
+    "isolated_targets.png": [
+      2388,
+      2388
+    ],
+    "targets_in_noise.png": [
+      2388,
+      2388
+    ],
+    "naturalistic_texture.png": [
+      2388,
+      2388
+    ]
+  }
+}

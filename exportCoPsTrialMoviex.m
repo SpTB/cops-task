@@ -3,13 +3,26 @@ function info = exportCoPsTrialMoviex(ex,textures,scene)
 % This is a presentation export, not a reconstruction of display frame drops.
 cfg = ex.setup.recording;
 t = ex.Trials(ex.j);
+logicalRect = ex.setup.screenRect;
+logicalSize = logicalRect(3:4)-logicalRect(1:2);
+cropToTask = isfield(cfg,'cropToTask') && cfg.cropToTask;
+sourceRect = logicalRect;
+if cropToTask, sourceRect = scene.textureRect; end
+sourceSize = sourceRect(3:4)-sourceRect(1:2);
+movieSize = cfg.movieSizePx;
+if cropToTask
+    % Fit only the task field inside the requested size, with even MP4 dimensions.
+    fitScale = min(cfg.movieSizePx./sourceSize);
+    movieSize = min(cfg.movieSizePx,2*max(1,round(fitScale*sourceSize/2)));
+end
 displayReward = isfield(cfg,'displayReward') && cfg.displayReward;
 rewardMarker = isfield(cfg,'rewardMarker') && cfg.rewardMarker;
 markerDuration = 0.2;
 if isfield(cfg,'rewardMarkerDuration'), markerDuration = cfg.rewardMarkerDuration; end
 active = t.frameState == ex.states.GO & isfinite(t.frameStep) & isfinite(t.flip_info(:,1));
 info = struct('status','noStimulus','file','','fps',cfg.fps,'frameCount',0, ...
-    'durationSec',0,'requestedLengthSec',cfg.length,'sizePx',cfg.movieSizePx, ...
+    'durationSec',0,'requestedLengthSec',cfg.length,'sizePx',movieSize, ...
+    'requestedSizePx',cfg.movieSizePx,'cropToTask',cropToTask,'sourceRect',sourceRect, ...
     'mouseVisible',cfg.mouseVisible,'mouseDrawnFrames',0,'completed',logical(t.trialCompleted), ...
     'displayReward',displayReward,'rewardTimes',[],'rewardBeepCount',0,'audioSampleRate',0, ...
     'rewardMarker',rewardMarker,'rewardMarkerDuration',markerDuration, ...
@@ -51,15 +64,11 @@ directory = cfg.outputDirectory;
 stem = movieTitleLocal(cfg,t);
 if cfg.nTrials > 1, stem = sprintf('%s_trial_%03d',stem,ex.j); end
 file = fullfile(directory,[stem '.mp4']);
-suffix = 2;
-while isfile(file)
-    file = fullfile(directory,sprintf('%s_%02d.mp4',stem,suffix));
-    suffix = suffix+1;
-end
-logicalRect = ex.setup.screenRect;
-logicalSize = logicalRect(3:4)-logicalRect(1:2);
-scale = min(cfg.movieSizePx./logicalSize);
-offset = (cfg.movieSizePx-scale*logicalSize)/2;
+% Reuse the exact filename; the encoder replaces any existing movie there.
+scale = min(movieSize./sourceSize);
+offset = (movieSize-scale*sourceSize)/2;
+fullSceneScale = min(cfg.movieSizePx./logicalSize);
+cursorScale = max(0.5,(cfg.movieSizePx(1)/1280)*scale/fullSceneScale);
 destination = scene.textureDestinationRect;
 if isempty(destination)
     r = Screen('Rect',textures(1));
@@ -67,26 +76,26 @@ if isempty(destination)
     origin = logicalRect(1:2)+(logicalSize-sizePx)/2;
     destination = [origin origin+sizePx];
 end
-canvas = Screen('OpenOffscreenWindow',ex.setup.window,0,[0 0 cfg.movieSizePx]);
+canvas = Screen('OpenOffscreenWindow',ex.setup.window,0,[0 0 movieSize]);
 canvasCleanup = onCleanup(@() closeCanvasLocal(canvas)); %#ok<NASGU>
 % PTB requires an onscreen owner for CreateMovie, even when AddFrameToMovie
 % reads the independently sized offscreen canvas.
-writer = CoPsMovieWriterx(ex.setup.window,file,cfg.movieSizePx,cfg.fps,info.audioSampleRate);
+writer = CoPsMovieWriterx(ex.setup.window,file,movieSize,cfg.fps,info.audioSampleRate);
 writerCleanup = onCleanup(@() delete(writer)); %#ok<NASGU>
 if displayReward, writer.addAudio(audio); end
 fprintf('Encoding trial %d: %d frames at %g fps...\n',ex.j,nFrames,cfg.fps);
 for k=1:nFrames
     Screen('FillRect',canvas,0);
-    Screen('FillRect',canvas,scene.windowColor,mapRectLocal(logicalRect,logicalRect,scale,offset));
-    Screen('FillRect',canvas,scene.textureColor,mapRectLocal(scene.textureRect,logicalRect,scale,offset));
-    Screen('DrawTexture',canvas,textures(steps(k)),[],mapRectLocal(destination,logicalRect,scale,offset));
+    Screen('FillRect',canvas,scene.windowColor,mapRectLocal(logicalRect,sourceRect,scale,offset));
+    Screen('FillRect',canvas,scene.textureColor,mapRectLocal(scene.textureRect,sourceRect,scale,offset));
+    Screen('DrawTexture',canvas,textures(steps(k)),[],mapRectLocal(destination,sourceRect,scale,offset));
     if markerFrames(k)
-        drawCoPsRewardMarkerx(canvas,mapRectLocal(scene.textureRect,logicalRect,scale,offset));
+        drawCoPsRewardMarkerx(canvas,mapRectLocal(scene.textureRect,sourceRect,scale,offset));
     end
     xy = mouse(k,:);
-    if cfg.mouseVisible && all(isfinite(xy)) && all(xy >= logicalRect(1:2)) && all(xy < logicalRect(3:4))
-        point = offset+scale*(xy-logicalRect(1:2));
-        drawCursorLocal(canvas,point,max(0.5,cfg.movieSizePx(1)/1280));
+    if cfg.mouseVisible && all(isfinite(xy)) && all(xy >= sourceRect(1:2)) && all(xy < sourceRect(3:4))
+        point = offset+scale*(xy-sourceRect(1:2));
+        drawCursorLocal(canvas,point,cursorScale);
         info.mouseDrawnFrames = info.mouseDrawnFrames+1;
     end
     writer.addFrame(canvas);
@@ -119,6 +128,16 @@ end
 landscapes = {'flat','top-left','top-right','bottom-left','bottom-right'};
 title = sprintf('targets-%d_bg-%s_coh-%g_vis-%g_landscape-%s', ...
     t.target_num,background,t.coherence,t.target_visibility,landscapes{cfg.rewardLandscape+1});
+if isfield(cfg,'targetRadius') && ~isempty(cfg.targetRadius)
+    title = sprintf('%s_radius-%gdeg',title,cfg.targetRadius);
+end
+if t.background_noise_lvl <= 0 && isfield(cfg,'backgroundColor') && ~isempty(cfg.backgroundColor)
+    color = sprintf('%g-',round(cfg.backgroundColor));
+    title = [title '_color-' color(1:end-1)];
+end
+if isfield(t,'targetDrift') && t.targetDrift > 0
+    title = sprintf('%s_drift-%g',title,t.targetDrift);
+end
 end
 
 function [actual,nominal] = timelineLocal(t,active,lastStep)
@@ -150,8 +169,8 @@ else
 end
 end
 
-function result = mapRectLocal(r,logicalRect,scale,offset)
-result = (r-logicalRect([1 2 1 2]))*scale+offset([1 2 1 2]);
+function result = mapRectLocal(r,sourceRect,scale,offset)
+result = (r-sourceRect([1 2 1 2]))*scale+offset([1 2 1 2]);
 end
 
 function drawCursorLocal(canvas,point,scale)

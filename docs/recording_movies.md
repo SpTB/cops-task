@@ -6,7 +6,7 @@ ex.MovieFiles{1}              % absolute path to the first MP4
 ```
 
 By default this previews and exports **one ten-second trial**, with two targets,
-visibility 1, a static gray/null background (`-1`), a flat reward landscape,
+visibility 1, a solid gray background (180, with `background=-1`), a top-left reward peak,
 and a visible mouse. It uses
 the hardware-free, windowed `mouse_mini` task. No instruction/practice trials,
 between-trial screens, final outro, experimenter overlay, or photodiode patch
@@ -20,6 +20,11 @@ ex = recEx("", length=8, background=1, visibility=0.5, mouseVisible=false);
 ex = recEx(nTrials=3, length=4, fps=60, outputDir="presentation_movies");
 ex = recEx(displayReward=true, rewardMarker=true);
 ex = recEx(rewardLandscape=1); % Gaussian peak in the top-left quadrant
+ex = recEx(targetNum=2, rewardLandscape=1, targetDrift=1); % opposite motion attractors
+ex = recEx(targetRadius=1.5, background=-1, backgroundColor=[40 60 80]);
+ex = recEx(targetNum=2, independentAccumulation=true, rewardThreshold=275);
+ex = recEx(movieSizePx=[1080 1080]); % 1080x1080 task-square movie
+ex = recEx(cropToTask=false); % include the full scene and surrounding background
 ```
 
 The optional first argument is a movie title string. Omit it or pass `""`,
@@ -32,16 +37,22 @@ All remaining arguments use name-value syntax. Options:
 | `title` (first positional argument) | `""` | Movie filename without its extension; empty selects an automatic parameter-based title |
 | `length` | `10` | Stimulus/movie length in seconds, rounded to a movie frame |
 | `targetNum` | `2` | One or two targets |
+| `targetRadius` | `[]` | Positive target radius in degrees of visual angle; empty keeps the task's configured radius (currently 2 degrees) |
 | `visibility` | `1` | Target visibility from 0 to 1, including null/fixed backgrounds |
 | `background` | `-1` | `-1`: static gray/null; `0`: fixed texture; positive integers: dynamic noise levels from the configured stimulus set |
-| `rewardLandscape` | `0` | `0`: flat; `1`: top-left; `2`: top-right; `3`: bottom-left; `4`: bottom-right |
+| `backgroundColor` | `180` | Solid grayscale scalar or `[R G B]`, each 0-255; overrides the background for `background=-1` or `0`; empty keeps the usual background |
+| `rewardLandscape` | `1` | `0`: flat; `1`: top-left; `2`: top-right; `3`: bottom-left; `4`: bottom-right |
+| `targetDrift` | `1` | Nonnegative attraction rate in 1/second; with `rewardLandscape>0`, pulls target 1 toward the peak and target 2 toward its mirror across the field center |
+| `independentAccumulation` | `false` | Accumulate reward separately for each target when there are two targets |
+| `rewardThreshold` | `325` | Accumulated reward required to trigger an earned-point event, for every background condition |
 | `mouseVisible` | `true` | Show the mouse in the preview and include its recorded path as an arrow in the movie |
 | `displayReward` | `true` | Embed a beep at each earned-point crossing in the MP4's audio track |
 | `rewardMarker` | `true` | Flash a green outline around the stimulus square at each earned-point crossing, in the preview and MP4 |
 | `rewardMarkerDuration` | `0.2` | Green-outline duration in seconds; nearby crossings extend the flash |
 | `nTrials` | `1` | One separate movie per trial |
 | `fps` | `30` | Movie frame rate (positive integer, up to 240) |
-| `movieSizePx` | `[1280 720]` | Output `[width height]`, both even |
+| `movieSizePx` | `[1280 720]` | Maximum output `[width height]` when cropped; exact output size for the full scene; both even |
+| `cropToTask` | `true` | Export only the task square, removing the surrounding black background |
 | `windowSizePx` | `[960 540]` | Requested preview window size |
 | `outputDir` | `""` | Movie folder; empty uses `<repo>/demo/movies`; no session subfolders are added |
 | `stimulusDir` | `""` | Generated bank/session directory; empty uses the bundled test bank |
@@ -49,9 +60,25 @@ All remaining arguments use name-value syntax. Options:
 
 The stimulus updates at the existing configured rate (normally 30 Hz). A 60 fps
 movie repeats each stimulus step twice; it does not introduce extra motion.
-The full logical scene is fitted into the output size without cropping, adding
-black borders if the aspect ratios differ. Visibility and target count apply
-to the null-background condition as well as fixed/dynamic backgrounds.
+By default the movie crops to the task square, including its reward outline and
+the cursor while it is inside the square. The square is scaled to fit within
+`movieSizePx`, so the default `[1280 720]` produces a **720x720** MP4 without black
+margins. Use `[1080 1080]` for a 1080x1080 export. Dimensions are rounded to even
+pixels for MP4 encoding. The preview retains its normal window layout.
+
+With `cropToTask=false`, the full logical scene is fitted into the exact
+`movieSizePx`, adding black borders if the aspect ratios differ. Visibility and
+target count apply to null, fixed, and dynamic backgrounds.
+
+`targetRadius` uses the task's existing visual-angle conversion, so it changes
+the target masks, tracking/reward radius, and the recorded movie together.
+`backgroundColor` colors the stimulus field in both the live preview and MP4;
+for `background=0` it replaces the static texture with a solid color. Values are
+rounded to 8-bit channels, including black (`0`) and white (`255`). Dynamic
+backgrounds (`background>0`) retain their source textures. Omit `targetRadius`,
+or pass `[]`, to keep the task's configured radius. Pass
+`backgroundColor=[]` to use the task's usual background rather than a solid
+color override.
 
 Use `recEx(stimulusDir=bank)` to record a bank produced by `genDailyStimCorey`.
 See [stimulus generation](stimulus_generation.md) for the complete workflow.
@@ -59,7 +86,7 @@ See [stimulus generation](stimulus_generation.md) for the complete workflow.
 Move the mouse during the preview if you want to demonstrate tracking. The
 mouse starts centered in the preview. The movie renders a software arrow using
 the recorded mouse path, because GPU frame export does not include the desktop
-cursor. No arrow is drawn while the recorded mouse is outside the task area.
+cursor. No arrow is drawn while the recorded mouse is outside the exported area.
 
 ## Reward landscape
 
@@ -83,7 +110,29 @@ is saved in `ex.setup.recording.rewardLandscape`; trial data retain the resolved
 `gauss_scalar` and `gaussRewardCenterNorm`. Visual `background` is independent
 of the reward landscape.
 
+The default `targetDrift=1` makes the first target favor the reward peak and the second
+favor the point opposite it across the center of the square. Both targets retain
+their configured random steps and boundary handling, so they move around their
+attractors. A single target is attracted to the peak. Higher values produce
+stronger attraction; `0` disables it, and flat landscapes (`rewardLandscape=0`)
+always use the usual unbiased motion.
+
+The drift rate uses seconds, independently of the stimulus update rate. With
+noise removed, a rate of 1 closes about 63% of the distance to the attractor in
+one second. The attractor coordinates account for the target radius, so the
+first target converges to the actual peak rather than a point nearer the field
+center. Unreachable attractors are constrained to the allowed motion bounds.
+This option affects recording trials in both the preview and MP4. Trial metadata
+store the effective `targetDrift`, `targetDriftCentersNorm` (image coordinates in
+`[0,1]`), and `targetDriftCentersWalk` (the radius-adjusted motion coordinates).
+
 ## Reward cues
+
+`rewardThreshold` defaults to 325 for null, fixed, and dynamic backgrounds.
+With `independentAccumulation=true` and two targets, each target has a separate
+accumulator checked against this threshold. With one target, or when the option
+is false, the task uses its shared accumulator. Reward events trigger when an
+accumulator exceeds the threshold, using the task's existing reward logic.
 
 Choose either cue or both:
 
@@ -116,7 +165,7 @@ The console prints the absolute movie directory and each completed file.
 Default output is:
 
 ```text
-demo/movies/targets-2_bg-null_coh-1_vis-1_landscape-flat.mp4
+demo/movies/targets-2_bg-null_coh-1_vis-1_landscape-top-left_color-180.mp4
 ```
 
 Movies are saved directly in this repository-relative folder (or directly in
@@ -129,12 +178,19 @@ reward landscape (`flat`, `top-left`, `top-right`, `bottom-left`, or `bottom-rig
 Coherence is the trial's actual `ctl.coherence`, separate from the `visibility`
 option. A custom first-argument title replaces this automatic name; filename
 characters such as slashes and colons are replaced with underscores.
+Explicit radius and static color overrides add `_radius-1.5deg` and
+`_color-40-60-80` (or a single grayscale value) to automatic filenames.
+Active target drift adds `_drift-1` (or the selected rate).
 
 For `nTrials>1`, each filename gets `_trial_001`, `_trial_002`, etc. Existing movies
-are preserved by adding `_02`, `_03`, etc. when a filename already exists.
+with the same filename in the selected output folder are overwritten. This
+applies to both custom titles and automatic parameter-based names; no version
+suffix is added.
 Normal session/trial MAT data are saved too. The returned `ex.MovieFiles` lists
 successful exports; `ex.Trials(i).movie` records frame count, duration, size,
-source step indices, and the sampled mouse path.
+source step indices, and the sampled mouse path. `sizePx` is the actual encoded
+size; `requestedSizePx` retains `movieSizePx`, and `sourceRect` and `cropToTask`
+record the exported region.
 
 Encoding happens **after** each live trial while its generated textures are
 still available. The exporter redraws those same textures to an offscreen
@@ -165,7 +221,8 @@ The implementation uses the documented
 Automated checks:
 
 ```matlab
-results = runtests({'testRecEx.m','testCoPsTrialMoviex.m', ...
+results = runtests({'testRecEx.m','testCoPsTrialMoviex.m','testCoPsMiniStimulusBoundsx.m', ...
+    'testCoPsRecordingDriftx.m', ...
     'testCoPsMovieRewardAudiox.m','testCoPsRewardSoundx.m', ...
     'testCoPsRunExOverlayx.m','testCoPsTrialFeedbackx.m','testCoPsTestProfilex.m'});
 assertSuccess(results);

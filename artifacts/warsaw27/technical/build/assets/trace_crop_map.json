@@ -1,0 +1,32 @@
+{
+  "trial71_xy": {
+    "source": "ly_track_t71.pdf",
+    "crop_top_left_points": [
+      0,
+      15,
+      173,
+      293
+    ],
+    "render_scale": 5
+  },
+  "trial72_xy": {
+    "source": "ly_track_t71-72.pdf",
+    "crop_top_left_points": [
+      195,
+      14,
+      354,
+      272
+    ],
+    "render_scale": 5
+  },
+  "trials71_72_xy": {
+    "source": "ly_track_t71-72.pdf",
+    "crop_top_left_points": [
+      0,
+      14,
+      354,
+      272
+    ],
+    "render_scale": 5
+  }
+}

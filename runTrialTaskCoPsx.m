@@ -404,6 +404,12 @@ window_size = ex.setup.screenRect;
 window_background_color = ex.idx.black;
 if isInstructionTrial, window_background_color = ex.idx.bg_lum; end
 texture_background_color = ex.idx.bg_lum;
+solidBackgroundColor = [];
+if graph.background_noise_lvl <= 0 && isfield(graph,'solidBackgroundColor') && ~isempty(graph.solidBackgroundColor)
+    solidBackgroundColor = round(graph.solidBackgroundColor);
+    texture_background_color = solidBackgroundColor;
+end
+ex.Trials(ex.j).solidBackgroundColor = solidBackgroundColor;
 texture_background_w = graph.texture_dims(2) * graph.size_mult;
 texture_background_h = graph.texture_dims(1) * graph.size_mult;
 texture_background_rect = CenterRectOnPointd([0 0 texture_background_w texture_background_h], ...
@@ -528,6 +534,15 @@ end
 
 % Initialize target positions
 posT = struct();
+driftPaths = struct();
+driftInfo = struct('rate',0,'centersNorm',zeros(0,2),'centersWalk',zeros(0,2));
+if isCoPsMovieRecordingx(ex) && ~useFixationTrial && ~isTutorialTrial && ...
+        ~isPursuitTrial && ~isInstructionTrial
+    [driftPaths,driftInfo] = makeCoPsRecordingDriftx(ex.setup.recording,graph,ctl, ...
+        [pos.initx1 pos.inity1;pos.initx2 pos.inity2], ...
+        [dx_range1 dy_range1;dx_range2 dy_range2],center_px/gauss_dim, ...
+        step_wait_secs,step_noise_sigma,boundary_mode,boundary_reject_max_attempts,target_position_bound);
+end
 ex.Trials(ex.j).isTutorialTrial = isTutorialTrial || isInstructionTrial;
 ex.Trials(ex.j).rewardThreshold = reward_threshold;
 
@@ -612,22 +627,31 @@ else
     end
     ex.Trials(ex.j).tutorialCornerIdx = NaN;
     ex.Trials(ex.j).tutorialCornerTarget = [NaN, NaN];
-    posT.x1 = sim_targ_pos(ctl.nsteps, pos.initx1, dx_range1(1), dx_range1(2), ...
-        ctl.stepNoiseType, step_noise_sigma, ctl.stepNoiseCapSigma, ...
-        boundary_mode, boundary_reject_max_attempts, target_position_bound);
-    posT.y1 = sim_targ_pos(ctl.nsteps, pos.inity1, dy_range1(1), dy_range1(2), ...
-        ctl.stepNoiseType, step_noise_sigma, ctl.stepNoiseCapSigma, ...
-        boundary_mode, boundary_reject_max_attempts, target_position_bound);
+    if driftInfo.rate > 0
+        posT = driftPaths;
+    else
+        posT.x1 = sim_targ_pos(ctl.nsteps, pos.initx1, dx_range1(1), dx_range1(2), ...
+            ctl.stepNoiseType, step_noise_sigma, ctl.stepNoiseCapSigma, ...
+            boundary_mode, boundary_reject_max_attempts, target_position_bound);
+        posT.y1 = sim_targ_pos(ctl.nsteps, pos.inity1, dy_range1(1), dy_range1(2), ...
+            ctl.stepNoiseType, step_noise_sigma, ctl.stepNoiseCapSigma, ...
+            boundary_mode, boundary_reject_max_attempts, target_position_bound);
+    end
 end
 
 
-if ctl.target_num == 2
+if ctl.target_num == 2 && driftInfo.rate == 0
     posT.x2 = sim_targ_pos(ctl.nsteps, pos.initx2, dx_range2(1), dx_range2(2), ...
         ctl.stepNoiseType, step_noise_sigma, ctl.stepNoiseCapSigma, ...
         boundary_mode, boundary_reject_max_attempts, target_position_bound);
     posT.y2 = sim_targ_pos(ctl.nsteps, pos.inity2, dy_range2(1), dy_range2(2), ...
         ctl.stepNoiseType, step_noise_sigma, ctl.stepNoiseCapSigma, ...
         boundary_mode, boundary_reject_max_attempts, target_position_bound);
+end
+if isCoPsMovieRecordingx(ex)
+    ex.Trials(ex.j).targetDrift = driftInfo.rate;
+    ex.Trials(ex.j).targetDriftCentersNorm = driftInfo.centersNorm;
+    ex.Trials(ex.j).targetDriftCentersWalk = driftInfo.centersWalk;
 end
 ex.Trials(ex.j).posT = posT;
 

@@ -1,0 +1,28 @@
+{"kind":"deck","id":"pr/xudble","name":"Deck"}
+{"kind":"layout","id":"ly/8fmxcje5","editable":false,"name":"Master","type":"master"}
+{"kind":"layout","id":"ly/xczahw3q","editable":false,"name":"Title Slide","type":"title","placeholders":[{"name":"title","type":"title"},{"name":"subtitle","type":"subtitle"}]}
+{"kind":"layout","id":"ly/by50bi1s","editable":false,"name":"Section Header","type":"sectionHeader","placeholders":[{"name":"title","type":"title"}]}
+{"kind":"layout","id":"ly/25cnmxov","editable":false,"name":"Title and Body","type":"tx","placeholders":[{"name":"title","type":"title"},{"name":"body","type":"body"}]}
+{"kind":"layout","id":"ly/4retovyp","editable":false,"name":"Title and Two Column","type":"twoColTx","placeholders":[{"name":"title","type":"title"},{"name":"Left column","type":"body"},{"name":"Right column","type":"body"}]}
+{"kind":"layout","id":"ly/9o3ux4zi","editable":false,"name":"Title and One Column","type":"tx","placeholders":[{"name":"title","type":"title"},{"name":"body","type":"body"}]}
+{"kind":"layout","id":"ly/rup0fmtk","editable":false,"name":"Blank","type":"blank"}
+{"kind":"slide","id":"sl/gb397j","slideIndex":0,"layout":{"id":"ly/rup0fmtk","name":"Blank"},"title":"Reward gain (×)","textShapes":7,"backgroundColor":"rgba(255,255,255,1)"}
+{"kind":"textbox","id":"sh/e9wbe1on","slideIndex":0,"position":{"left":632,"top":574,"width":304,"height":28},"name":"TaskV1_ColorScale_title","text":"Reward gain (×)","geometry":"rect","lineWidth":0,"style":{"fontSize":22,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"shape","id":"sh/1cna9w7y","slideIndex":0,"position":{"left":652,"top":608,"width":52.8,"height":18},"name":"TaskV1_ColorScale_band_0","geometry":"rect","fillColor":"#534268","lineWidth":0}
+{"kind":"shape","id":"sh/0betgb6d","slideIndex":0,"position":{"left":704.8,"top":608,"width":52.8,"height":18},"name":"TaskV1_ColorScale_band_1","geometry":"rect","fillColor":"#426B84","lineWidth":0}
+{"kind":"shape","id":"sh/nepsb6p4","slideIndex":0,"position":{"left":757.6,"top":608,"width":52.8,"height":18},"name":"TaskV1_ColorScale_band_2","geometry":"rect","fillColor":"#31968F","lineWidth":0}
+{"kind":"shape","id":"sh/2dwbi1oj","slideIndex":0,"position":{"left":810.4,"top":608,"width":52.8,"height":18},"name":"TaskV1_ColorScale_band_3","geometry":"rect","fillColor":"#8DBF80","lineWidth":0}
+{"kind":"shape","id":"sh/p07udg7a","slideIndex":0,"position":{"left":863.2,"top":608,"width":52.8,"height":18},"name":"TaskV1_ColorScale_band_4","geometry":"rect","fillColor":"#F0DF7A","lineWidth":0}
+{"kind":"shape","id":"sh/ozytkb6p","slideIndex":0,"position":{"left":651.5,"top":626,"width":1,"height":5},"name":"TaskV1_ColorScale_tick_0","geometry":"rect","fillColor":"#8795A6","lineWidth":0}
+{"kind":"textbox","id":"sh/b2pcfqp0","slideIndex":0,"position":{"left":626,"top":635,"width":52,"height":26},"name":"TaskV1_ColorScale_value_0","text":"1","geometry":"rect","lineWidth":0,"style":{"fontSize":18,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"shape","id":"sh/a1gbmlov","slideIndex":0,"position":{"left":704.3,"top":626,"width":1,"height":5},"name":"TaskV1_ColorScale_tick_1","geometry":"rect","fillColor":"#8795A6","lineWidth":0}
+{"kind":"textbox","id":"sh/wfudkv2d","slideIndex":0,"position":{"left":678.8,"top":635,"width":52,"height":26},"name":"TaskV1_ColorScale_value_1","text":"1.25","geometry":"rect","lineWidth":0,"style":{"fontSize":18,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"shape","id":"sh/xg3ed03y","slideIndex":0,"position":{"left":757.1,"top":626,"width":1,"height":5},"name":"TaskV1_ColorScale_tick_2","geometry":"rect","fillColor":"#8795A6","lineWidth":0}
+{"kind":"textbox","id":"sh/adcvi5kn","slideIndex":0,"position":{"left":731.6,"top":635,"width":52,"height":26},"name":"TaskV1_ColorScale_value_2","text":"1.5","geometry":"rect","lineWidth":0,"style":{"fontSize":18,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"shape","id":"sh/velwbqls","slideIndex":0,"position":{"left":809.9,"top":626,"width":1,"height":5},"name":"TaskV1_ColorScale_tick_3","geometry":"rect","fillColor":"#8795A6","lineWidth":0}
+{"kind":"textbox","id":"sh/k3exof2p","slideIndex":0,"position":{"left":784.4,"top":635,"width":52,"height":26},"name":"TaskV1_ColorScale_value_3","text":"1.75","geometry":"rect","lineWidth":0,"style":{"fontSize":18,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"shape","id":"sh/54nehk3a","slideIndex":0,"position":{"left":862.7,"top":626,"width":1,"height":5},"name":"TaskV1_ColorScale_tick_4","geometry":"rect","fillColor":"#8795A6","lineWidth":0}
+{"kind":"textbox","id":"sh/i1cfm5kj","slideIndex":0,"position":{"left":837.2,"top":635,"width":52,"height":26},"name":"TaskV1_ColorScale_value_4","text":"2","geometry":"rect","lineWidth":0,"style":{"fontSize":18,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"shape","id":"sh/j25wfal4","slideIndex":0,"position":{"left":915.5,"top":626,"width":1,"height":5},"name":"TaskV1_ColorScale_tick_5","geometry":"rect","fillColor":"#8795A6","lineWidth":0}
+{"kind":"textbox","id":"sh/s7exsf2l","slideIndex":0,"position":{"left":890,"top":635,"width":52,"height":26},"name":"TaskV1_ColorScale_value_5","text":"2.25","geometry":"rect","lineWidth":0,"style":{"fontSize":18,"typeface":"Calibri","color":"#1E2833","alignment":"center"}}
+{"kind":"notes","id":"nt/gb397j","slideIndex":0,"text":""}

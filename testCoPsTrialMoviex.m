@@ -58,6 +58,7 @@ creates=calls('CreateMovie');
 verifyEqual(testCase,creates{1}{2},ex.setup.window); % encoder owner must be onscreen
 verifySubstring(testCase,creates{1}{7},'profile=main'); % widely supported 4:2:0 H.264
 verifySubstring(testCase,creates{1}{7},'format=I420');
+verifySubstring(testCase,creates{1}{7},'append=false');
 verifyEqual(testCase,numel(calls('FinalizeMovie')),1);
 verifyEqual(testCase,numel(calls('Close')),1);
 draws=calls('DrawTexture');
@@ -65,6 +66,44 @@ verifyEqual(testCase,draws{1}{5},[280 0 1000 720],'AbsTol',1e-10);
 cursors=calls('FillPoly');
 verifyEqual(testCase,cursors{1}{4}(1,:),[640 360],'AbsTol',1e-10);
 verifyEmpty(testCase,calls('AddAudioBufferToMovie'));
+end
+
+function testCroppedMovieFillsSquareAndAlignsCursorAndRewardMarker(testCase)
+[ex,scene,textures]=fixture(testCase);
+ex.setup.recording.cropToTask=true;
+ex.setup.recording.rewardMarker=true;
+ex.Trials.times.reward=50.5;
+info=exportMovie(testCase,ex,textures,scene);
+verifyEqual(testCase,info.sizePx,[720 720]);
+verifyEqual(testCase,info.requestedSizePx,[1280 720]);
+verifyTrue(testCase,info.cropToTask);
+verifyEqual(testCase,info.sourceRect,scene.textureRect);
+verifyEqual(testCase,[info.frameCount info.durationSec],[150 5]);
+creates=calls('CreateMovie');
+verifyEqual(testCase,creates{1}(4:5),{720,720});
+draws=calls('DrawTexture');
+verifyEqual(testCase,draws{1}{5},[0 0 720 720],'AbsTol',1e-10);
+cursors=calls('FillPoly');
+verifyEqual(testCase,cursors{1}{4}(1,:),[360 360],'AbsTol',1e-10);
+borders=calls('FrameRect');
+verifyEqual(testCase,borders{1}(2:end),{701,[0 255 0],[2 2 718 718],4});
+end
+
+function testCroppedMovieHandlesOffsetFieldsAndOmitsCursorOutsideSquare(testCase)
+[ex,scene,textures]=fixture(testCase);
+ex.setup.recording.cropToTask=true;
+ex.setup.recording.movieSizePx=[1000 600];
+ex.setup.screenRect=[100 50 2020 1250];
+scene.textureRect=[520 110 1600 1190];
+scene.textureDestinationRect=[];
+ex.Trials.mousePositions=[1060 650 50;400 650 52;1060 650 54];
+info=exportMovie(testCase,ex,textures,scene);
+verifyEqual(testCase,info.sizePx,[600 600]);
+verifyEqual(testCase,info.mouseDrawnFrames,90);
+draws=calls('DrawTexture');
+verifyEqual(testCase,draws{1}{5},[0 0 600 600],'AbsTol',1e-10);
+cursors=calls('FillPoly');
+verifyEqual(testCase,cursors{1}{4}(1,:),[300 300],'AbsTol',1e-10);
 end
 
 function testRewardCrossingsBecomeBeepEventsInMovieAudio(testCase)
@@ -83,6 +122,7 @@ verifyEqual(testCase,COPS_MOVIE_TEST.audio(:,1:20000),zeros(2,20000));
 creates=calls('CreateMovie');
 verifySubstring(testCase,creates{1}{7},'name=ptbaudioappsrc');
 verifySubstring(testCase,creates{1}{7},'avenc_aac');
+verifySubstring(testCase,creates{1}{7},'append=false');
 verifyNumElements(testCase,calls('AddAudioBufferToMovie'),1);
 end
 
@@ -204,11 +244,24 @@ verifyEqual(testCase,info.file,fullfile(ex.setup.recording.outputDirectory, ...
     'targets-1_bg-3_coh-0.6_vis-0.35_landscape-bottom-right.mp4'));
 end
 
+function testAutomaticMovieTitleIncludesRadiusColorAndDrift(testCase)
+[ex,scene,textures]=fixture(testCase);
+ex.setup.recording.targetRadius=1.5;
+ex.setup.recording.backgroundColor=[0 64 255];
+ex.setup.recording.rewardLandscape=1;
+ex.Trials.targetDrift=1;
+info=exportMovie(testCase,ex,textures,scene);
+verifyEqual(testCase,info.file,fullfile(ex.setup.recording.outputDirectory, ...
+    'targets-2_bg-null_coh-1_vis-1_landscape-top-left_radius-1.5deg_color-0-64-255_drift-1.mp4'));
+end
+
 function testCustomMovieTitleAndMultipleTrialNames(testCase)
 [ex,scene,textures]=fixture(testCase);
 ex.setup.recording.title="Tracking demo";
 info=exportMovie(testCase,ex,textures,scene);
 verifyEqual(testCase,info.file,fullfile(ex.setup.recording.outputDirectory,'Tracking demo.mp4'));
+repeated=exportMovie(testCase,ex,textures,scene);
+verifyEqual(testCase,repeated.file,info.file);
 ex.setup.recording.nTrials=2;
 first=exportMovie(testCase,ex,textures,scene);
 ex.j=2; ex.Trials(2)=ex.Trials(1);
@@ -217,14 +270,16 @@ verifyEqual(testCase,first.file,fullfile(ex.setup.recording.outputDirectory,'Tra
 verifyEqual(testCase,second.file,fullfile(ex.setup.recording.outputDirectory,'Tracking demo_trial_002.mp4'));
 end
 
-function testExportDoesNotOverwriteAnExistingMovie(testCase)
+function testExportOverwritesAnExistingMovieWithoutVersionNumbers(testCase)
 [ex,scene,textures]=fixture(testCase);
 first=exportMovie(testCase,ex,textures,scene);
+fid=fopen(first.file,'w');
+fprintf(fid,'old movie with a longer payload');
+fclose(fid);
 second=exportMovie(testCase,ex,textures,scene);
-verifyNotEqual(testCase,first.file,second.file);
-verifyEqual(testCase,second.file,fullfile(ex.setup.recording.outputDirectory, ...
-    'targets-2_bg-null_coh-1_vis-1_landscape-flat_02.mp4'));
-verifyTrue(testCase,isfile(first.file)); verifyTrue(testCase,isfile(second.file));
+verifyEqual(testCase,second.file,first.file);
+verifyEqual(testCase,fileread(second.file),'mockmovie');
+verifyNumElements(testCase,dir(fullfile(ex.setup.recording.outputDirectory,'*.mp4')),1);
 end
 
 function testEncoderAndCanvasCloseWhenFrameWritingFails(testCase)
@@ -272,7 +327,7 @@ directory=tempname(testCase.TestData.folder); mkdir(directory);
 ex=struct('j',1,'states',struct('GO',6));
 ex.setup=struct('window',7,'screenRect',[0 0 1920 1080]);
 ex.setup.recording=struct('fps',30,'length',5,'movieSizePx',[1280 720], ...
-    'mouseVisible',true,'outputDirectory',directory,'title',"",'nTrials',1,'rewardLandscape',0);
+    'mouseVisible',true,'outputDirectory',directory,'title',"",'nTrials',1,'rewardLandscape',0,'cropToTask',false);
 ex.Trials=struct('trialCompleted',true,'waitSecs',1/30, ...
     'target_num',2,'background_noise_lvl',-1,'coherence',1,'target_visibility',1, ...
     'frameState',6*ones(150,1),'frameStep',(1:150)', ...

@@ -1,0 +1,38 @@
+{
+  "5": {
+    "title": "Continuous visual tracking",
+    "movie": {
+      "left": 72,
+      "top": 176,
+      "width": 440,
+      "height": 440
+    }
+  },
+  "6": {
+    "title": "Adding choice",
+    "movie": {
+      "left": 72,
+      "top": 176,
+      "width": 440,
+      "height": 440
+    }
+  },
+  "7": {
+    "title": "Adding a reward landscape",
+    "movie": {
+      "left": 72,
+      "top": 176,
+      "width": 440,
+      "height": 440
+    }
+  },
+  "8": {
+    "title": "Adding perceptual uncertainty",
+    "movie": {
+      "left": 72,
+      "top": 214,
+      "width": 432,
+      "height": 432
+    }
+  }
+}

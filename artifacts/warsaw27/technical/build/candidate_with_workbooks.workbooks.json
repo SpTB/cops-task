@@ -1,0 +1,41 @@
+{
+  "source": "C:\\Users\\zajkowskiwk\\Documents\\cops-task\\artifacts\\warsaw27\\technical\\build\\candidate.pptx",
+  "output": "C:\\Users\\zajkowskiwk\\Documents\\cops-task\\artifacts\\warsaw27\\technical\\build\\candidate_with_workbooks.pptx",
+  "source_sha256": "9cae5e6fd28f1130887788c111f704d0aabd32059c0e1db89c6394092ba2187d",
+  "output_sha256": "534504dc496872baafbf3b9da78128a995a970e87dfba4dffa21f664ffadc3a4",
+  "chart_count": 3,
+  "charts": [
+    {
+      "chart": "ppt/slides/charts/w27t_chart1.xml",
+      "workbook": "ppt/embeddings/w27t_chart1.xlsx",
+      "series": 3,
+      "references": 9,
+      "checked_cached_points": 69,
+      "workbook_sha256": "42f8665edc2f1bb746194fc07a78c412d7c8b40f1a4f917d25a8637a1367a2ac"
+    },
+    {
+      "chart": "ppt/slides/charts/w27t_chart2.xml",
+      "workbook": "ppt/embeddings/w27t_chart2.xlsx",
+      "series": 65,
+      "references": 195,
+      "checked_cached_points": 8515,
+      "workbook_sha256": "5feb98900f09111014efae829c9236e5754d35a2672696f77b259814ab907982"
+    },
+    {
+      "chart": "ppt/slides/charts/w27t_chart3.xml",
+      "workbook": "ppt/embeddings/w27t_chart3.xlsx",
+      "series": 65,
+      "references": 195,
+      "checked_cached_points": 8515,
+      "workbook_sha256": "5feb98900f09111014efae829c9236e5754d35a2672696f77b259814ab907982"
+    }
+  ],
+  "total_checked_cache_points": 17099,
+  "changed_original_parts": [
+    "[Content_Types].xml",
+    "ppt/slides/charts/w27t_chart1.xml",
+    "ppt/slides/charts/w27t_chart2.xml",
+    "ppt/slides/charts/w27t_chart3.xml"
+  ],
+  "other_original_parts_byte_identical": true
+}

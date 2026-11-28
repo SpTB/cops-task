@@ -1,0 +1,19 @@
+{
+  "changed_original_parts": [
+    "[Content_Types].xml",
+    "ppt/slides/slide5.xml",
+    "ppt/slides/slide6.xml",
+    "ppt/slides/slide7.xml",
+    "ppt/slides/slide8.xml",
+    "ppt/slides/_rels/slide5.xml.rels",
+    "ppt/slides/_rels/slide6.xml.rels",
+    "ppt/slides/_rels/slide7.xml.rels",
+    "ppt/slides/_rels/slide8.xml.rels",
+    "ppt/notesSlides/notesSlide5.xml",
+    "ppt/notesSlides/notesSlide6.xml",
+    "ppt/notesSlides/notesSlide7.xml",
+    "ppt/notesSlides/notesSlide8.xml"
+  ],
+  "new_parts": 11,
+  "source_sha256": "543e26e200072f87e9b67abbfa266ab816c3226c9b38a9dcd8ae0b2303a80ef5"
+}

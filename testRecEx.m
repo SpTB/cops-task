@@ -51,12 +51,18 @@ verifyFalse(testCase,a.soundOn);
 verifyEqual(testCase,a.syncMode,'off');
 verifyFalse(testCase,a.overlayOn);
 verifyEqual(testCase,[c.length c.targetNum c.visibility c.background],[10 2 1 -1]);
+verifyEmpty(testCase,c.targetRadius);
+verifyEqual(testCase,c.backgroundColor,180);
 verifyTrue(testCase,c.mouseVisible);
 verifyTrue(testCase,c.displayReward);
 verifyTrue(testCase,c.rewardMarker);
-verifyEqual(testCase,c.rewardLandscape,0);
+verifyEqual(testCase,c.rewardLandscape,1);
+verifyEqual(testCase,c.targetDrift,1);
+verifyFalse(testCase,c.independentAccumulation);
+verifyEqual(testCase,c.rewardThreshold,325);
 verifyEqual(testCase,c.rewardMarkerDuration,0.2);
 verifyEqual(testCase,c.fps,30);
+verifyTrue(testCase,c.cropToTask);
 verifyEqual(testCase,c.title,"");
 verifyEqual(testCase,ex.MovieFiles,{'test.mp4'});
 end
@@ -67,10 +73,11 @@ invoke(testCase,length=8,targetNum=1,visibility=0.4,background=1,mouseVisible=fa
 c=COPS_RECEX_TEST.args.recording;
 verifyEqual(testCase,[c.length c.targetNum c.visibility c.background c.nTrials],[8 1 0.4 1 3]);
 verifyFalse(testCase,COPS_RECEX_TEST.args.showCursor);
-invoke(testCase,"Tracking demo",length=2.5,fps=60,movieSizePx=[1920 1080]);
+invoke(testCase,"Tracking demo",length=2.5,fps=60,movieSizePx=[1920 1080],cropToTask=false);
 c=COPS_RECEX_TEST.args.recording;
 verifyEqual(testCase,[c.length c.fps],[2.5 60]);
 verifyEqual(testCase,c.movieSizePx,[1920 1080]);
+verifyFalse(testCase,c.cropToTask);
 verifyEqual(testCase,c.title,"Tracking demo");
 invoke(testCase,'length',5);
 verifyEqual(testCase,COPS_RECEX_TEST.args.recording.length,5);
@@ -103,6 +110,15 @@ verifyError(testCase,@() invoke(testCase,length=0),'MATLAB:validators:mustBePosi
 verifyError(testCase,@() invoke(testCase,targetNum=3),'MATLAB:validators:mustBeMember');
 verifyError(testCase,@() invoke(testCase,movieSizePx=[1279 720]),'recEx:MovieSize');
 verifyError(testCase,@() invoke(testCase,rewardMarkerDuration=0),'MATLAB:validators:mustBePositive');
+verifyError(testCase,@() invoke(testCase,rewardThreshold=0),'MATLAB:validators:mustBePositive');
+verifyError(testCase,@() invoke(testCase,rewardThreshold=Inf),'MATLAB:validators:mustBeFinite');
+verifyError(testCase,@() invoke(testCase,targetDrift=-1),'MATLAB:validators:mustBeNonnegative');
+verifyError(testCase,@() invoke(testCase,targetDrift=Inf),'MATLAB:validators:mustBeFinite');
+verifyError(testCase,@() invoke(testCase,targetRadius=0),'MATLAB:validators:mustBePositive');
+verifyError(testCase,@() invoke(testCase,targetRadius=[1 2]),'recEx:TargetRadius');
+verifyError(testCase,@() invoke(testCase,backgroundColor=[10 20]),'recEx:BackgroundColor');
+verifyError(testCase,@() invoke(testCase,backgroundColor=-1),'MATLAB:validators:mustBeGreaterThanOrEqual');
+verifyError(testCase,@() invoke(testCase,backgroundColor=256),'MATLAB:validators:mustBeLessThanOrEqual');
 for value=[-1 1.5 5 NaN Inf]
     verifyError(testCase,@() invoke(testCase,rewardLandscape=value),'MATLAB:validators:mustBeMember');
 end
@@ -136,9 +152,9 @@ verifyFalse(testCase,a.recording.displayReward);
 verifyFalse(testCase,a.recording.rewardMarker);
 end
 
-function testDefaultLandscapeHasNoSpatialRewardVariation(testCase)
+function testFlatLandscapeHasNoSpatialRewardVariation(testCase)
 global COPS_RECEX_TEST
-invoke(testCase);
+invoke(testCase,rewardLandscape=0);
 evalc('ex=setDefaultsCoPs(struct());');
 ex.exp.CoPs.ctl.gauss_scalar=4;
 ex=configureCoPsRecordingx(ex,COPS_RECEX_TEST.args.recording);
@@ -155,10 +171,11 @@ global COPS_RECEX_TEST
 evalc('base=setDefaultsCoPs(struct());');
 centers=[0.25 0.25;0.75 0.25;0.25 0.75;0.75 0.75];
 for corner=1:4
-    invoke(testCase,rewardLandscape=corner);
+    invoke(testCase,rewardLandscape=corner,targetDrift=1.5);
     ex=configureCoPsRecordingx(base,COPS_RECEX_TEST.args.recording);
     rew=ex.exp.CoPs.rew;
     verifyEqual(testCase,ex.setup.recording.rewardLandscape,corner);
+    verifyEqual(testCase,ex.setup.recording.targetDrift,1.5);
     verifyFalse(testCase,rew.gauss_center_free);
     verifyEqual(testCase,rew.gauss_center_mode,'manual');
     verifyEqual(testCase,rew.gauss_center_coords,centers(corner,:));
@@ -188,6 +205,32 @@ verifyEqual(testCase,ex.exp.CoPs.trialParamSchedules.target_visibility,0.35);
 verifyEqual(testCase,ex.exp.CoPs.trialParamSchedules.target_num,1);
 verifyFalse(testCase,ex.exp.CoPs.instrOn);
 verifyFalse(testCase,ex.exp.CoPs.ctl.advance_trial_with_space);
+rew=ex.exp.CoPs.rew;
+verifyEqual(testCase,[rew.threshold rew.threshold_noiseNull rew.thresholdNoiseNull rew.threshold_noise0],325*ones(1,4));
+end
+
+function testRecordingOverridesAreLocalToTheRecording(testCase)
+global COPS_RECEX_TEST
+evalc('base=setDefaultsCoPs(struct());');
+for background=[-1 0 1]
+    invoke(testCase,targetRadius=1.25,backgroundColor=[0 64 255],background=background, ...
+        independentAccumulation=true,rewardThreshold=300);
+    ex=configureCoPsRecordingx(base,COPS_RECEX_TEST.args.recording);
+    verifyEqual(testCase,ex.exp.CoPs.graph.radiusUnits,'deg');
+    verifyEqual(testCase,ex.exp.CoPs.graph.radiusDeg,1.25);
+    verifyEqual(testCase,ex.exp.CoPs.graph.solidBackgroundColor,[0 64 255]);
+    verifyTrue(testCase,ex.exp.CoPs.ctl.independent_accumulation);
+    rew=ex.exp.CoPs.rew;
+    verifyEqual(testCase,[rew.threshold rew.threshold_noiseNull rew.thresholdNoiseNull rew.threshold_noise0],300*ones(1,4));
+end
+invoke(testCase);
+ex=configureCoPsRecordingx(base,COPS_RECEX_TEST.args.recording);
+verifyEqual(testCase,ex.exp.CoPs.graph.radiusDeg,base.exp.CoPs.graph.radiusDeg);
+verifyEqual(testCase,ex.exp.CoPs.graph.solidBackgroundColor,180);
+verifyFalse(testCase,ex.exp.CoPs.ctl.independent_accumulation);
+verifyEqual(testCase,ex.exp.CoPs.rew.threshold,325);
+verifyFalse(testCase,base.exp.CoPs.ctl.independent_accumulation);
+verifyEqual(testCase,base.exp.CoPs.rew.threshold,150);
 end
 
 function testOutputDirectoryResolvesAbsolutePathWithoutSessionSubfolder(testCase)

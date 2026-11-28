@@ -1,0 +1,33 @@
+{
+  "5": {
+    "title": "Continuous tracking and reward",
+    "movie": {
+      "left": 72,
+      "top": 178,
+      "width": 360,
+      "height": 360
+    }
+  },
+  "6": {
+    "title": "Continuous choice between two targets",
+    "movie": {
+      "left": 72,
+      "top": 178,
+      "width": 360,
+      "height": 360
+    }
+  },
+  "7": {
+    "title": "A spatial reward landscape",
+    "movie": null
+  },
+  "8": {
+    "title": "Controlling perceptual uncertainty",
+    "movie": {
+      "left": 72,
+      "top": 214,
+      "width": 384,
+      "height": 384
+    }
+  }
+}

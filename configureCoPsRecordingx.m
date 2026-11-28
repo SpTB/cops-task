@@ -10,6 +10,23 @@ ex.exp.CoPs.freeViewing = true;
 ex.exp.CoPs.ctl.advance_trial_with_space = false;
 ex.exp.CoPs.ctl.target_num = config.targetNum;
 ex.exp.CoPs.ctl.target_numNULL = config.targetNum;
+if isfield(config,'independentAccumulation')
+    ex.exp.CoPs.ctl.independent_accumulation = config.independentAccumulation;
+end
+if isfield(config,'rewardThreshold')
+    ex.exp.CoPs.rew.threshold = config.rewardThreshold;
+    % Keep background-specific thresholds and the legacy null alias aligned.
+    ex.exp.CoPs.rew.threshold_noiseNull = config.rewardThreshold;
+    ex.exp.CoPs.rew.thresholdNoiseNull = config.rewardThreshold;
+    ex.exp.CoPs.rew.threshold_noise0 = config.rewardThreshold;
+end
+if isfield(config,'targetRadius') && ~isempty(config.targetRadius)
+    ex.exp.CoPs.graph.radiusUnits = 'deg';
+    ex.exp.CoPs.graph.radiusDeg = config.targetRadius;
+end
+if isfield(config,'backgroundColor') && ~isempty(config.backgroundColor)
+    ex.exp.CoPs.graph.solidBackgroundColor = config.backgroundColor;
+end
 % Select the existing center/corner presets explicitly so a daily cached or
 % free Gaussian center cannot override the requested recording landscape.
 ex.exp.CoPs.rew.gauss_center_free = false;
