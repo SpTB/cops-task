@@ -122,8 +122,11 @@ future timing audits need not infer update rate from counts alone. The Python
 sample log likewise saves elapsed intervals, update weights and weighted evidence.
 See `docs/reward_timing.md` for the MATLAB timing contract.
 
-Existing branch thresholds and refractory behavior are retained. The common
-weighting scale alone does not make Python, human and monkey point totals equal:
+Refractory behavior and branch-specific thresholds are retained except for the
+requested human main-task threshold increase from 150 to 300. That increase
+compensates for the human session's approximately 120 Hz prior scoring under the
+new 240 Hz reference. Payout limits and tutorial/pursuit thresholds are unchanged.
+The common weighting scale alone does not make Python, human and monkey point totals equal:
 their task settings and tracking behavior still differ, and threshold overshoot
 is discarded after each accepted reward.
 

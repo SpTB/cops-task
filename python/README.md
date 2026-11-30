@@ -181,8 +181,11 @@ refractory timer uses elapsed trial time, including intervals earning no evidenc
 This normalization preserves the approximate evidence scale of the measured
 monkey recordings, not their exact point totals. Thresholds, landscape settings,
 tracking performance, refractory behavior and discarded overshoot still matter.
-The branch defaults retain their existing thresholds (Python/human 150, monkey
-`main` 250). The early Python 500 Hz weighting and provisional 60 Hz reference
+Thresholds remain branch-specific: Python uses 150 and monkey `main` uses 250.
+The human branch now uses 300, doubled from 150 to compensate for its measured
+approximately 120 Hz historical scoring rate under the new 240 Hz reference.
+This preserves its approximate prior reward pace rather than matching the
+monkey threshold numerically. The early Python 500 Hz weighting and provisional 60 Hz reference
 are superseded by the common 240 Hz default.
 
 This first version has one hidden peak per session, short instructions, a
