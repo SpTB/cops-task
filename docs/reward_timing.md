@@ -11,8 +11,15 @@ weighted evidence = raw contribution * weight
 The default reference is **240 Hz**, matching the approximate average scoring
 rate measured in example monkey recordings. An interval of 1/240 second has
 weight 1; 2 ms has weight 0.48; 1/120 second has weight 2. This normalizes evidence
-per unit time while preserving the existing threshold settings. It does not
-claim numerical equivalence to every historical session.
+per unit time. It does not claim numerical equivalence to every historical
+session.
+
+On the **human branch**, the main reward-evidence thresholds
+`rew.threshold`, `rew.threshold_noiseNull`, and `rew.threshold_noise0` are
+**300**, doubled from 150. This compensates for normalizing a roughly 120 Hz
+human scoring loop to the 240 Hz reference. It is not a literal match to the
+monkey example's threshold of 250. Payout limits remain 3 and 25 points per
+trial; tutorial and pursuit thresholds remain 250.
 
 In MATLAB, configure `rew.evidenceReferenceHz` and
 `rew.evidenceMaxIntervalSecs` in `setDefaultsCoPs.m`. The maximum interval is
