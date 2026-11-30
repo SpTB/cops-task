@@ -65,9 +65,10 @@ rew.evidenceMaxIntervalSecs = Inf; % no default cap; finite values discard exces
 
 
 %thresholding
-rew.threshold = 150; % kaki: 250->260bler; Lychee: 250 (at waitHz=20/30)
-rew.threshold_noiseNull=150;%kaki: 300; Lychee: 325
-rew.threshold_noise0 = 150;%kaki:300; Lychee: 350 % threshold for fixed-background (noise=0) trials
+% Human evidence thresholds doubled for the 120-to-240 Hz normalization.
+rew.threshold = 300;
+rew.threshold_noiseNull = 300;
+rew.threshold_noise0 = 300; % threshold for fixed-background (noise=0) trials
 %0.8402, 0.5661
 rew.gauss_center_free = true; % true: sample free [x y] center within current center radius
 rew.gauss_center_coords = [0.8099  0.6289]; % resolved [x y] normalized coords when gauss_center_free=true

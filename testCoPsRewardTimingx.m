@@ -147,3 +147,17 @@ verifyEqual(testCase, ex.Trials(1).rawPointsEvidence, sum(weighted), 'AbsTol', 1
 verifyEqual(testCase, ex.Trials(1).pointsEarned, sum(weighted)/2, 'AbsTol', 1e-12);
 verifyEqual(testCase, raw, [1 2]);
 end
+
+function testHumanMainThresholdCompensationPreservesPayoutAndPractice(testCase)
+originalRng = rng;
+rngCleanup = onCleanup(@() rng(originalRng)); %#ok<NASGU>
+evalc('ex = setDefaultsCoPs(struct());');
+verifyEqual(testCase, ex.exp.CoPs.rew.threshold, 300);
+verifyEqual(testCase, ex.exp.CoPs.rew.threshold_noiseNull, 300);
+verifyEqual(testCase, ex.exp.CoPs.rew.threshold_noise0, 300);
+verifyEqual(testCase, ex.exp.CoPs.rew.evidenceReferenceHz, 240);
+verifyEqual(testCase, ex.exp.CoPs.pay.minPointsPerTrial, 3);
+verifyEqual(testCase, ex.exp.CoPs.pay.maxPointsPerTrial, 25);
+verifyEqual(testCase, ex.exp.CoPs.tut.threshold, 250);
+verifyEqual(testCase, ex.exp.CoPs.pur.threshold, 250);
+end
