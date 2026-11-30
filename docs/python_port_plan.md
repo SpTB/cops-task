@@ -31,8 +31,9 @@ Keep the existing MATLAB implementation available as the behavioral reference.
 
 ## First-version scope and deliberate differences
 
-- Retain the current 18 s / 30 Hz, two-target, 26 degree field, 2 degree target
-  radius, 3.5 degree reward sigma, 2.25 peak multiplier and 150 threshold defaults.
+- Retain the 18 s / 30 Hz, two-target, 26 degree field, 2 degree target radius,
+  3.5 degree reward sigma and 2.25 peak multiplier. Use a threshold of 300,
+  matching the updated human task under 240 Hz elapsed-time weighting.
 - A preview window scales the nominal field to fit; it is not a calibrated
   physical angular display. Add a fullscreen geometry mode for calibrated sizing.
 - Integrate reward evidence by elapsed time at a configurable reference rate,
@@ -122,8 +123,9 @@ future timing audits need not infer update rate from counts alone. The Python
 sample log likewise saves elapsed intervals, update weights and weighted evidence.
 See `docs/reward_timing.md` for the MATLAB timing contract.
 
-Refractory behavior and branch-specific thresholds are retained except for the
-requested human main-task threshold increase from 150 to 300. That increase
+Refractory behavior and the monkey branch's threshold are retained. The human
+main-task threshold was increased from 150 to 300, and Python now uses 300 too
+so that the human-task implementations have consistent defaults. That increase
 compensates for the human session's approximately 120 Hz prior scoring under the
 new 240 Hz reference. Payout limits and tutorial/pursuit thresholds are unchanged.
 The common weighting scale alone does not make Python, human and monkey point totals equal:

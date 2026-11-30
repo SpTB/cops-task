@@ -29,7 +29,7 @@ initial_radius = 0.5              # Initial normalized distance from field cente
 boundary_max_attempts = 50        # Reject/redraw steps before clamping fallback.
 
 [reward]
-threshold = 150.0                 # A strict crossing above this earns one point.
+threshold = 300.0                 # Match the human task; strict crossing earns one point.
 # One unit of sample weight per 1/240 s of active, valid tracking. This matches
 # the approximately 237–242 scoring updates/s measured in example monkey data.
 reference_hz = 240.0

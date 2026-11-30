@@ -43,7 +43,7 @@ For example, the reward section includes:
 
 ```toml
 [reward]
-threshold = 150.0
+threshold = 300.0
 reference_hz = 240.0
 refractory_s = 0.25
 sigma_deg = 3.5
@@ -156,7 +156,7 @@ closeness/landscape result for analysis compatibility; the new
 traces. Aligned update times, intervals and weights are saved separately. See
 [reward timing](../docs/reward_timing.md) for the MATLAB record fields.
 
-A strict crossing above 150 earns one point when the refractory gate is open.
+A strict crossing above 300 earns one point when the refractory gate is open.
 The default gate requires **more than 0.25 seconds** since the previous reward;
 there is no initial delay. Evidence continues accumulating during that interval,
 and an accepted reward consumes the entire pending amount, including overshoot.
@@ -181,12 +181,13 @@ refractory timer uses elapsed trial time, including intervals earning no evidenc
 This normalization preserves the approximate evidence scale of the measured
 monkey recordings, not their exact point totals. Thresholds, landscape settings,
 tracking performance, refractory behavior and discarded overshoot still matter.
-Thresholds remain branch-specific: Python uses 150 and monkey `main` uses 250.
-The human branch now uses 300, doubled from 150 to compensate for its measured
+Python and the human branch both use 300; monkey `main` uses 250.
+The human threshold was doubled from 150 to compensate for its measured
 approximately 120 Hz historical scoring rate under the new 240 Hz reference.
 This preserves its approximate prior reward pace rather than matching the
-monkey threshold numerically. The early Python 500 Hz weighting and provisional 60 Hz reference
-are superseded by the common 240 Hz default.
+monkey threshold numerically. Python uses the same threshold as the human task.
+The early Python 500 Hz weighting and provisional 60 Hz reference are superseded
+by the common 240 Hz default.
 
 This first version has one hidden peak per session, short instructions, a
 0.20-second target cue and 0.05-second uncued preview before timed tracking. It

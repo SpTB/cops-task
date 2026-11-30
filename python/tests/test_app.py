@@ -59,9 +59,12 @@ def test_two_completed_trials_have_consistent_saved_totals(tmp_path, capsys):
     assert session["completed_trials"] == 2
     assert session["points"] == sum(trial["points"] for trial in trials)
     assert session["metadata"]["input_source"] == "simulated"
+    assert session["metadata"]["config"]["threshold"] == 300
+    assert session["metadata"]["resolved_settings"]["reward"]["threshold"] == 300
     assert len(trials) == 2
     assert all(trial["status"] == "complete" for trial in trials)
     assert all(trial["total_evidence"] > 0 for trial in trials)
+    assert all(trial["metadata"]["config"]["threshold"] == 300 for trial in trials)
     assert len([event for event in events if event["kind"] == "trial_started"]) == 2
     assert len([event for event in events if event["kind"] == "stimulus_started"]) == 2
     assert events[-1]["kind"] == "session_ended"

@@ -20,19 +20,19 @@ def test_defaults_include_refractory_and_load_into_independent_records():
     first["reward"]["threshold"] = 9
     second = settings.load_settings()
     assert second["display"]["window"] == [1100, 850]
-    assert second["reward"]["threshold"] == 150
+    assert second["reward"]["threshold"] == 300
 
 
 def test_partial_file_overrides_only_supplied_settings_and_preserves_paths(tmp_path):
     path = override_file(tmp_path, '''
 [reward]
-threshold = 300
+threshold = 450
 peak = [0.2, 1]
 [session]
 output = "../custom-output"
 ''')
     resolved = settings.load_settings(path)
-    assert resolved["reward"]["threshold"] == 300
+    assert resolved["reward"]["threshold"] == 450
     assert resolved["reward"]["refractory_s"] == .25
     assert resolved["reward"]["peak"] == [.2, 1]
     assert resolved["session"]["output"] == "../custom-output"
@@ -70,9 +70,9 @@ def test_missing_override_file_is_not_silently_ignored(tmp_path):
 def test_default_file_is_reread_and_validated(tmp_path, monkeypatch):
     default_path = tmp_path / "defaults.toml"
     contents = settings.DEFAULT_SETTINGS_PATH.read_text(encoding="utf-8")
-    default_path.write_text(contents.replace("threshold = 150.0", "threshold = 175.0"), encoding="utf-8")
+    default_path.write_text(contents.replace("threshold = 300.0", "threshold = 175.0"), encoding="utf-8")
     monkeypatch.setattr(settings, "DEFAULT_SETTINGS_PATH", default_path)
     assert settings.load_settings()["reward"]["threshold"] == 175
-    default_path.write_text(contents.replace("threshold = 150.0", "threshold = true"), encoding="utf-8")
+    default_path.write_text(contents.replace("threshold = 300.0", "threshold = true"), encoding="utf-8")
     with pytest.raises(ValueError, match="reward.threshold must be a finite number"):
         settings.load_settings()
