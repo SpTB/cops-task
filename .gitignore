@@ -19,3 +19,13 @@ test_data/output/
 
 # Generated calibration validation reports
 validation_reports/
+
+# Python port environments and generated session data
+.venv-python/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+data/python/
+.branch-worktrees/

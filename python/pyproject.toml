@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=65", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cops-mouse"
+version = "0.1.0"
+description = "Mouse-only Python version of the Continuous Psychophysics task"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24,<3", "scipy>=1.10,<2", "pygame-ce>=2.5.3,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+cops-mouse = "cops_mouse.app:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cops_mouse*"]
+
+[tool.setuptools.package-data]
+cops_mouse = ["defaults.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

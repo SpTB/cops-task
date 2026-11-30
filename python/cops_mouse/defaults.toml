@@ -1,0 +1,76 @@
+# Central defaults for the mouse-only CoPs task, analogous to setDefaultsCoPs.m.
+# Edit this file for normal runs, or supply a partial TOML file with --settings.
+# Command-line options override file settings. Numeric values include units below.
+# Paths are left as strings by the loader; the application resolves them.
+
+[task]
+trials = 3
+duration_s = 18.0
+targets = 2
+seed = 1
+
+[timing]
+step_hz = 30.0                    # Target motion/texture updates per second.
+display_hz = 60                   # Software display-loop rate limit.
+cue_s = 0.20                      # Target circles before tracking.
+go_delay_s = 0.05                 # Uncued preview before tracking/scoring.
+autoplay_wait_s = 0.05            # Screen dwell for diagnostic autoplay only.
+max_credit_interval_s = 0.0       # 0 = full elapsed time; positive values opt into a cap.
+
+[geometry]
+field_deg = 26.0                  # Edge-to-edge nominal square field angle.
+radius_deg = 2.0                  # Target radius, not diameter.
+
+[motion]
+step_sigma = 0.028                # Gaussian step SD in normalized walk units.
+step_cap = 3.5                    # Clip each Gaussian step at this many SDs.
+hidden_fraction = 0.2             # Allowed off-field fraction of target diameter.
+initial_radius = 0.5              # Initial normalized distance from field center.
+boundary_max_attempts = 50        # Reject/redraw steps before clamping fallback.
+
+[reward]
+threshold = 150.0                 # A strict crossing above this earns one point.
+# One unit of sample weight per 1/240 s of active, valid tracking. This matches
+# the approximately 237–242 scoring updates/s measured in example monkey data.
+reference_hz = 240.0
+refractory_s = 0.25               # Minimum interval between reward events; 0 disables.
+# Evidence CONTINUES accumulating during refractory, matching MATLAB's gate.
+# The first reward has no initial refractory delay. Crossing overshoot is consumed.
+sigma_deg = 3.5                   # Gaussian reward landscape SD.
+peak_multiplier = 2.25            # Reward multiplier at the hidden peak.
+max_peak_distance_deg = 10.0      # Maximum peak eccentricity when sampled.
+closeness_radius_multiplier = 2.5 # Distance cutoff = this * target radius.
+peak = []                        # [] samples a peak; [x, y] fixes field fractions.
+
+[stimulus]
+directory = "test_data/test_stim"
+background = "dynamic"           # "dynamic", "static", or "gray".
+noise_level = 1                   # Existing noiseN bank to read.
+coherence = 1.0                   # 1 reads full; lower values require mixXX bank.
+visibility = 1.0                  # Gaussian target blend strength, 0..1.
+mask_sigma_mult = 1.0             # Mask sigma = target radius / 3 * this value.
+local_mean = true                 # Match target mean inside the local 3-sigma disk.
+normalize_dynamic = true          # Match composites to first-frame mean and SD.
+
+[display]
+window = [1100, 850]               # Width and height in pixels.
+fullscreen = false
+calibrated = false                # Physical angular sizing; requires fullscreen.
+monitor_width_cm = 54.0
+viewing_distance_cm = 55.0
+preview_margin_px = 80            # Total margin deducted from smaller window side.
+
+[audio]
+enabled = true
+frequency_hz = 44100              # Requested mixer sample rate; use actual if already open.
+tone_hz = 880.0
+duration_s = 0.06
+amplitude = 1600                  # Signed 16-bit waveform amplitude.
+
+[session]
+subject = "demo"
+output = "data/python"
+skip_instructions = false
+headless = false                  # Dummy display; simulated tracking, not participant data.
+autoplay = false                  # Simulated tracking and automatic screen advance.
+screenshot = ""                  # Empty disables; otherwise first active frame PNG path.
