@@ -175,7 +175,7 @@ ex.totalPoints = 4;
 ex.exp.CoPs.pauseSchedule.afterTrial(2) = true;
 ex = showFeedback(testCase, ex);
 verifyEqual(testCase, COPS_FEEDBACK_TEST.messages, ...
-    {sprintf('Previous trial: 2 points\n\nTotal: 4 points\n\nPress SPACE to continue')});
+    {sprintf('Block average: 2.00 points per trial\n\nTotal: 4 points\n\nPress SPACE to continue')});
 verifyEqual(testCase, [ex.Trials(2).pointsFeedbackOn ex.Trials(2).pointsFeedbackOff], [101 102]);
 verifyFalse(testCase, ex.Trials(2).endScreenAcknowledged);
 end
@@ -208,8 +208,49 @@ ex.Trials(1).pointsEarned = 2.9;
 ex.Trials(2).pointsEarned = 2.9;
 ex = showFeedback(testCase, ex);
 verifyEqual(testCase, COPS_FEEDBACK_TEST.messages, ...
-    {sprintf('Previous trial: 2 points\n\nTotal: 4 points\n\nPress SPACE to continue')});
+    {sprintf('Block average: 2.00 points per trial\n\nTotal: 4 points\n\nPress SPACE to continue')});
 verifyEqual(testCase, ex.totalPoints, 5.8);
+end
+
+function testFirstBreakAveragesEveryTrialIncludingZeroPointTrials(testCase)
+global COPS_FEEDBACK_TEST
+ex=fixture(); ex.j=2;
+ex.exp.CoPs.pauseSchedule.afterTrial(2)=true;
+ex.Trials(1).times.reward=[];
+ex.Trials(2).times.reward=1:5;
+ex=showFeedback(testCase,ex);
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Block average: 2.50 points per trial');
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Total: 5 points');
+verifyEqual(testCase,ex.Trials(2).pointsEarned,2); % raw scoring records stay intact
+end
+
+function testBlockAverageResetsAtPreviousBreakForVariableBlockLengths(testCase)
+global COPS_FEEDBACK_TEST
+ex=fixture(); ex.j=5; ex.finish=6;
+ex.Trials=repmat(ex.Trials(1),1,6);
+points=[90 90 0 2 7 0];
+for k=1:6, ex.Trials(k).times.reward=1:points(k); end
+ex.exp.CoPs.pauseSchedule.afterTrial=[false true false false true false];
+showFeedback(testCase,ex);
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Block average: 3.00 points per trial');
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Total: 189 points');
+end
+
+function testBlockAverageExcludesUnpaidAndIncompleteTrials(testCase)
+global COPS_FEEDBACK_TEST
+ex=fixture(); ex.j=4; ex.finish=5;
+ex.Trials=repmat(ex.Trials(1),1,5);
+ex.Trials(1).isInstructionTutorial=true;
+ex.Trials(1).times.reward=1:100;
+ex.Trials(2).pointsCountTowardTotal=false;
+ex.Trials(2).times.reward=1:100;
+ex.Trials(3).trialCompleted=false;
+ex.Trials(3).times.reward=1:100;
+ex.Trials(4).times.reward=1:3;
+ex.exp.CoPs.pauseSchedule.afterTrial=[false false false true false];
+showFeedback(testCase,ex);
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Block average: 3.00 points per trial');
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Total: 3 points');
 end
 
 function testNoAcceptedCrossingDisplaysZero(testCase)

@@ -49,7 +49,7 @@ numberFormat = ['%.' num2str(decimals) 'f'];
 if showPoints
     % Only accepted threshold crossings earn displayed points. Fractional
     % evidence resets each trial and must not add up to an unearned point.
-    [totalPoints,earnedPoints] = getCoPsEarnedPointsx(ex.Trials(1:ex.j));
+    [totalPoints,earnedPoints,countsForSession] = getCoPsEarnedPointsx(ex.Trials(1:ex.j));
     trialPoints = earnedPoints(end);
 end
 if isPractice
@@ -68,9 +68,16 @@ if isPractice
             feedbackText,repeatsRemaining);
     end
 elseif showPoints
-    feedbackText = sprintf(['Previous trial: ' numberFormat ' points\n\nTotal: ' numberFormat ...
+    previousBreak = find(ex.exp.CoPs.pauseSchedule.afterTrial(1:ex.j-1),1,'last');
+    if isempty(previousBreak), previousBreak = 0; end
+    blockTrials = (previousBreak+1):ex.j;
+    blockTrials = blockTrials(countsForSession(blockTrials));
+    blockAverage = 0;
+    if ~isempty(blockTrials), blockAverage = mean(earnedPoints(blockTrials)); end
+    averageFormat = ['%.' num2str(max(2,decimals)) 'f'];
+    feedbackText = sprintf(['Block average: ' averageFormat ' points per trial\n\nTotal: ' numberFormat ...
         ' points\n\nPress SPACE to continue'], ...
-        trialPoints, totalPoints);
+        blockAverage, totalPoints);
 else
     feedbackText = 'Press SPACE to start the next trial';
 end

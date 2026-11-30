@@ -413,8 +413,7 @@ ex.Trials(ex.j).textureGeometrySourceFile = textureGeometryInfo.sourceFile;
 
 % Window and display setup
 window_size = ex.setup.screenRect;
-window_background_color = ex.idx.black;
-if isInstructionTrial, window_background_color = ex.idx.bg_lum; end
+window_background_color = ex.idx.bg_lum; % match instruction and practice surrounds
 texture_background_color = ex.idx.bg_lum;
 solidBackgroundColor = [];
 if graph.background_noise_lvl <= 0 && isfield(graph,'solidBackgroundColor') && ~isempty(graph.solidBackgroundColor)

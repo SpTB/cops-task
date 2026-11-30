@@ -112,6 +112,12 @@ they are doubled. The point thresholds and curve shape remain unchanged.
 
 ## Screen, data, and experimenter output
 
+Scheduled break screens show the average earned points per trial since the
+previous break (or from trial 1 at the first break), plus the session total.
+The average includes completed zero-point trials and excludes unpaid or
+incomplete trials. It uses recorded whole-point reward events and displays at
+least two decimal places. Practice and training retain their per-trial feedback.
+
 The final gray outro replaces the former points-only end screen. It shows:
 
 ```text

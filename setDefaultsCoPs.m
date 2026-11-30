@@ -19,7 +19,7 @@ pay.logitSlope = 10; % steepness of the S-curve; used only for 'logit'
 %instruction/training settings
 instr.version = 'long'; % 'short' retains the original two-tutorial flow
 instr.targetVisibility = 1; % contrast of dynamic-background tutorial and training targets
-train.nreps = 10; % unpaid training trials after the long-version tutorials; 0 skips training
+train.nreps = 5; % unpaid training trials after the long-version tutorials; 0 skips training
 train.visibility = 1; % scalar or array of target texture mixing levels (legacy ctl.coherence)
 train.background_noise_lvl = 1; % scalar or array: -1 none, 0 static, positive dynamic noise level
 
@@ -94,7 +94,7 @@ ctl.nsteps = 18*timing.waitHz; % controls length of trial
 graph.target_visibilityNull=1; %for no background
 %graph.targetVisibilityNull = graph.target_visibilityNull;
 graph.target_visibility0 =1;%[.2,.6, 1];%for fixed background linspace(.6, 1, 5);%[1,.8]; % [0,1] scales target/background blending without changing blend normalization
-graph.target_visibility =[1,.95,.9];%[1,.9,.8,.7,.6];
+graph.target_visibility =[1,.95,.9,.85,.8];%[1,.9,.8,.7,.6];
 graph.sequenceMode_vis = false; % true: target_visibility values are presented in listed order, cycling as needed
 
 ctl.target_num = 2; % scalar or vector; e.g. [1 2 2 2] gives 25% single-target trials
@@ -163,7 +163,7 @@ graph.radiusUnits = 'deg'; % 'deg' preserves the old visual angle; 'texturePx' u
 graph.radiusReferenceMonitorWidth = 38.5; % cm, previous rig calibration
 graph.radiusReferenceViewingDistance = 58; % cm
 graph.radiusReferenceScreenWidthPx = 1920;
-graph.radiusDeg = 2; % original was 1.614
+graph.radiusDeg = 1.614; % original was 1.614
 % legacy:
 % graph.radiusDeg = graph.radius * graph.size_mult * ...
 %     atan((graph.radiusReferenceMonitorWidth / 2) / graph.radiusReferenceViewingDistance) * ...

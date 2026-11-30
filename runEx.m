@@ -16,7 +16,7 @@ function ex = runEx(eyeStr, varargin)
 %   runEx('test1', 0)  % disable the experimenter overlay
 %   runEx('test1', overlayOn=true, overlayScreen=0)
 %   runEx('test1', testTrials=5)
-%   runEx('mouse_mini', stimulusDir="stimuli/my_session") % use a generated bank
+%   runEx('mouse_mini', stimulusDir="stimuli/my_session") % use a genera  ted bank
 %   runEx('test1', viewingDistanceCm=60, monitorWidthCm=53)
 %   runEx('mouse_mini')  % full-display preview in a normal desktop window
 %   runEx('mouse_mini', 1)  % enable the overlay on a separate monitor
