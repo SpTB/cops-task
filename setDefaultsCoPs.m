@@ -58,6 +58,10 @@ rew.points_feedback_on = true; % show points on the scheduled pause screens
 rew.points_feedback_text_size = 48;
 rew.points_feedback_decimals = 0; % number of decimal points displayed on the point total
 rew.soundOn = true; % reward-threshold cue; controlled by runEx soundOn option
+% One evidence unit per 1/240 s of eligible tracking, matching monkey loop rates.
+% Hardware/polling rates may differ; raw closeness/reward values stay unchanged.
+rew.evidenceReferenceHz = 240;
+rew.evidenceMaxIntervalSecs = Inf; % no default cap; finite values discard excess stall time
 
 
 %thresholding
