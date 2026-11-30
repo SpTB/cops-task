@@ -77,6 +77,18 @@ graph = ex.exp.CoPs.graph;
 ctl = ex.exp.CoPs.ctl;
 if ~isfield(ctl, 'advance_trial_with_space'), ctl.advance_trial_with_space = true; end
 rew = ex.exp.CoPs.rew;
+% Older saved settings use the same elapsed-time evidence defaults.
+if ~isfield(rew, 'evidenceReferenceHz') || isempty(rew.evidenceReferenceHz)
+    rew.evidenceReferenceHz = 240;
+end
+if ~isfield(rew, 'evidenceMaxIntervalSecs') || isempty(rew.evidenceMaxIntervalSecs)
+    rew.evidenceMaxIntervalSecs = Inf;
+end
+validateattributes(rew.evidenceReferenceHz, {'numeric'}, {'scalar','real','finite','positive'});
+validateattributes(rew.evidenceMaxIntervalSecs, {'numeric'}, {'scalar','real','positive'});
+if isnan(rew.evidenceMaxIntervalSecs)
+    error('runTrialTaskCoPsx:InvalidEvidenceMaximumInterval', 'Evidence interval maximum must be positive or Inf.');
+end
 % allow older saved settings to use the feedback defaults
 if ~isfield(rew, 'points_feedback_on'), rew.points_feedback_on = true; end
 if ~isfield(ex.exp.CoPs, 'pauseSchedule')
@@ -829,6 +841,15 @@ closeness_vec = [];
 reward_vec = [];
 scaled_reward_vec = [];
 scaled_reward_vec_per_target = zeros(0, max(1, ctl.target_num));
+weighted_reward_evidence = [];
+weighted_reward_evidence_per_target = zeros(0, max(1, ctl.target_num));
+rewardEvidenceClock = struct();
+rewardUpdateTimesSec = [];
+rewardUpdateIntervalsSec = [];
+rewardUpdateUncappedIntervalsSec = [];
+rewardUpdateWeights = [];
+rewardUpdateSteps = [];
+rewardUpdateValid = false(1, 0);
 current_step = 1;
 
 % Time variables
@@ -1059,7 +1080,15 @@ while state ~= ex.states.BREAKFIX &&...
                 analog = readCoPsAnalogx(analog);
             end
             current_xy_abs = inputSample.position;
-            currentEyeInBounds = inputSample.inBounds;
+            currentEyeInBounds = inputSample.inBounds && all(isfinite(current_xy_abs));
+            % Advance on every poll so invalid/inactive time cannot be credited
+            % to the first valid sample that follows it. Use the scoring clock,
+            % not buffered ADC/tracker timestamps or the pre-read loop time.
+            rewardUpdateNowSecs = GetSecs;
+            [rewardEvidenceClock, rewardUpdateWeight, rewardUpdateIntervalSecs, rewardWeightInfo] = ...
+                weightCoPsRewardEvidencex(rewardEvidenceClock, rewardUpdateNowSecs, ...
+                    state == ex.states.GO && reward_active, currentEyeInBounds, ...
+                    rew.evidenceReferenceHz, rew.evidenceMaxIntervalSecs);
             olPos = inputSample.overlayPositions;
             mousePos = inputSample.pointerPosition;
             if strcmp(inputMode, 'mouse')
@@ -1134,13 +1163,28 @@ while state ~= ex.states.BREAKFIX &&...
                 closeness_vec(end+1) = closeness;
                 reward_vec(end+1) = gauss_reward;
                 scaled_reward_vec(end+1) = scaled_reward;
+                weighted_scaled_reward = 0;
+                if isfinite(scaled_reward)
+                    weighted_scaled_reward = scaled_reward * rewardUpdateWeight;
+                end
+                weighted_reward_evidence(end+1) = weighted_scaled_reward;
+                rewardUpdateTimesSec(end+1) = rewardUpdateNowSecs - trstart;
+                rewardUpdateIntervalsSec(end+1) = rewardUpdateIntervalSecs;
+                rewardUpdateUncappedIntervalsSec(end+1) = rewardWeightInfo.elapsedSecs;
+                rewardUpdateWeights(end+1) = rewardUpdateWeight;
+                rewardUpdateSteps(end+1) = current_step;
+                rewardUpdateValid(end+1) = currentEyeInBounds;
 
                 % Check for accumulated reward threshold
                 previousRewardCount = reward_cnt;
                 if ~isempty(scaled_reward_vec)
                     if isfield(ctl, 'independent_accumulation') && ctl.independent_accumulation && ctl.target_num > 1
                         scaled_reward_vec_per_target(end+1, :) = scaled_reward_target_vec; %#ok<AGROW>
-                        reward_accum_since_last = sum(scaled_reward_vec_per_target, 1) - reward_accum_realized;
+                        weighted_target_reward = zeros(size(scaled_reward_target_vec));
+                        finiteTargets = isfinite(scaled_reward_target_vec);
+                        weighted_target_reward(finiteTargets) = scaled_reward_target_vec(finiteTargets) * rewardUpdateWeight;
+                        weighted_reward_evidence_per_target(end+1, :) = weighted_target_reward; %#ok<AGROW>
+                        reward_accum_since_last = sum(weighted_reward_evidence_per_target, 1) - reward_accum_realized;
                         reward_trigger_mask = reward_accum_since_last > reward_threshold;
                         if any(reward_trigger_mask) && ~reward_on
                             reward_accum_realized(reward_trigger_mask) = reward_accum_realized(reward_trigger_mask) + ...
@@ -1151,7 +1195,7 @@ while state ~= ex.states.BREAKFIX &&...
                             reward_start = 1;
                         end
                     else
-                        reward_accum_since_last = sum(scaled_reward_vec) - reward_accum_realized; % this workds because reward_accum_realized is updated only after;
+                        reward_accum_since_last = sum(weighted_reward_evidence) - reward_accum_realized;
                         if (reward_accum_since_last > reward_threshold)  && ~reward_on
                             reward_accum_realized = reward_accum_realized + reward_accum_since_last;
                             fprintf('\nReward delivered! Accumulated: %.2f\n', reward_accum_since_last);
@@ -1681,6 +1725,17 @@ ex.Trials(ex.j).mousePositions = mousePositions;
 ex.Trials(ex.j).closeness = closeness_vec;
 ex.Trials(ex.j).reward = reward_vec;
 ex.Trials(ex.j).scaledReward = scaled_reward_vec;
+% Raw rates remain compatible with analysis; these new fields explain scoring.
+ex.Trials(ex.j).weightedRewardEvidence = weighted_reward_evidence;
+ex.Trials(ex.j).rewardUpdateTimesSec = rewardUpdateTimesSec; % software time from TrialStart
+ex.Trials(ex.j).rewardUpdateIntervalsSec = rewardUpdateIntervalsSec; % credited eligible seconds
+ex.Trials(ex.j).rewardUpdateUncappedIntervalsSec = rewardUpdateUncappedIntervalsSec;
+ex.Trials(ex.j).rewardUpdateWeights = rewardUpdateWeights;
+ex.Trials(ex.j).rewardUpdateSteps = rewardUpdateSteps;
+ex.Trials(ex.j).rewardUpdateValid = rewardUpdateValid;
+ex.Trials(ex.j).rewardEvidenceReferenceHz = rew.evidenceReferenceHz;
+ex.Trials(ex.j).rewardEvidenceMaxIntervalSecs = rew.evidenceMaxIntervalSecs;
+ex.Trials(ex.j).rewardEvidenceMethod = 'elapsedEligibleTime';
 ex.Trials(ex.j).targetPositions = targPositions;
 ex.Trials(ex.j).nsteps = ctl.nsteps;
 ex.Trials(ex.j).rewardAccumulated = reward_accum_realized + reward_accum_since_last; % need to add the unrealised reward amount
@@ -1688,6 +1743,7 @@ ex.Trials(ex.j).rewardSoundRequestTimes = rewardSoundRequestTimes; % seconds fro
 ex.Trials(ex.j).rewardSoundPlayed = rewardSoundPlayed;
 if isfield(ctl, 'independent_accumulation') && ctl.independent_accumulation && ctl.target_num > 1
     ex.Trials(ex.j).scaledRewardPerTarget = scaled_reward_vec_per_target;
+    ex.Trials(ex.j).weightedRewardEvidencePerTarget = weighted_reward_evidence_per_target;
 end
 
 % Store behavioral performance
@@ -1709,7 +1765,7 @@ if isfield(ex, 'eyeCal') && isfield(ex.eyeCal, 'Delta') && ~isempty(ex.eyeCal.De
     ex.Trials(ex.j).eyeDeltaCntEnd = ex.eyeCal.Delta(1).cnt;
 end
 
-ex = finalizeCoPsPointsx(ex, scaled_reward_vec, reward_threshold, ...
+ex = finalizeCoPsPointsx(ex, weighted_reward_evidence, reward_threshold, ...
     state == ex.states.TRIALCOMPLETE, ex.quit == 0);
 
 % Experimenter-only running mean, matching the whole points used for payout.
