@@ -33,6 +33,8 @@ pur.lenSec = 10; % fixed pursuit-trial duration
 pur.priority = true; % true: run pursuit block before main trials
 
 %thresholding
+rew.evidenceReferenceHz = 240; % unit contribution at 1/240 s; elapsed-time weighted
+rew.evidenceMaxIntervalSecs = Inf; % no cap; finite positive value explicitly limits gap credit
 rew.threshold = 250; % kaki: 250->260bler; Lychee: 250 (at waitHz=20/30)
 rew.threshold_noiseNull=250;%kaki: 300; Lychee: 325
 rew.threshold_noise0 = 250;%kaki:300; Lychee: 350 % threshold for fixed-background (noise=0) trials
