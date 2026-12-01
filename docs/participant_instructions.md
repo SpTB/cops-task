@@ -65,8 +65,8 @@ On `nei-op4-Precision-3280-Compact`, ordinary `runEx()`, `runEx('h')`, and
   practice when offered. The final comment screen accepts normal typing,
   Backspace, ENTER to submit, and ESC to skip.
 * **Experimenter:** Mitsumi Electric Apple Extended USB Keyboard — F4 quits
-  or skips final comments; F6 recalibrates at eligible pauses; trial shortcuts
-  retain their existing functions. Experimenter SPACE does not advance pages.
+  or skips final comments; F6 recalibrates at eligible pauses or skips an active
+  eye-tracking trial for recalibration. Experimenter SPACE does not advance pages.
 
 The rig configuration is `ex.setup.keyboardDefaults` in `getDefaultSettingsx.m`.
 Full device names are resolved at startup rather than storing PTB indices,
@@ -383,7 +383,7 @@ Request times and notification targets are saved in
 `ex.Trials(i).pauseQuestionRequests`, and `ex.Outro.questionRequests` as
 applicable. Targets are `experimenterPopup`, `experimenterDesktop`, or `console`.
 
-## Recalibration at a pause
+## Recalibration during trials and at pauses
 
 On the experimenter keyboard, press and release **F6** during any instruction
 page, practice feedback, or between-trial pause to repeat calibration, then
@@ -391,15 +391,22 @@ continue without the custom `setDefaultsValid` validation procedure.
 F6 also acknowledges that pause; no extra SPACE is needed. Remaining
 instruction pages still appear in their normal order.
 The final outro has no next trial and does not offer recalibration. Mouse
-profiles ignore F6 at pauses because there is no gaze tracker to calibrate.
-During a live trial, F6 retains its existing reward-center overlay shortcut.
+and no-gaze profiles ignore F6 because there is no gaze tracker to calibrate.
+
+During an active trial with eye or EyeLink input, F6 skips the current trial
+and requests calibration before the next scheduled trial. The skipped trial's
+raw gaze, timing, and reward-event data are retained, but the trial is unscored
+and excluded from paid points, the payout trial count, and the average. The
+trial is not repeated after calibration. F6 no longer toggles the reward-center
+overlay marker; configure `rew.show_gauss_center_marker_overlay` to control it.
 
 With dedicated devices, participant F6 is ignored, as are experimenter
 SPACE/Q. Shared-keyboard preview uses the same keyboard for both roles.
-Calibration is deferred until `runTrialTaskCoPsx` returns, so completed trial
-data are saved before entering hardware setup. The trial counter, point
-totals, condition schedules, filename, and task data remain intact; successful
-calibration resumes with the next trial, without repeating the completed one.
+Calibration is deferred until `runTrialTaskCoPsx` returns. Normal trial cleanup
+and saving, including the skipped trial's raw data, finish before hardware
+setup starts. Completed trial points, condition schedules, filename, and task
+data are retained; successful calibration resumes with the next scheduled
+trial. F6 at a pause keeps its existing acknowledgement and advance behavior.
 
 For native EyeLink input, the existing tracker setup UI runs offline, then
 the task resumes without launching the custom validation grid. EyeLink's own
@@ -445,6 +452,10 @@ to hardware. On the rig, verify:
    and experimenter Q/SPACE have no task action with separate keyboards.
 3. Experimenter F6 at a pause opens tracker setup, skips custom validation,
    and resumes the correct next trial with unchanged points and conditions.
+   During an active eye-tracking trial, verify that F6 instead skips that
+   trial, saves its raw data without scoring it, and calibrates before the
+   next scheduled trial. Check that the configured reward-center marker
+   visibility stays unchanged.
 4. Repeat calibration twice, and fail one setup; inspect the saved
    history, per-trial calibration, session EDF continuity, and error/abort save.
 5. Check reward beeps after recalibration, ordinary trial frame timing,

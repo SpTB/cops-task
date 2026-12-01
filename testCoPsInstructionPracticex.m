@@ -17,9 +17,15 @@ writeMock(folder,'runTrialTaskCoPsx',[
     "ex.Trials(ex.j).isInstructionTutorial=true;"
     "ex.Trials(ex.j).pointsCountTowardTotal=false;"
     "ex.Trials(ex.j).practiceRepeatRequested=ismember(ex.j,COPS_PRACTICE_TEST.repeatAt) && ex.setup.practiceRepeatsRemaining>0;"
+    "ex.Trials(ex.j).trialSkippedForCalibration=ismember(ex.j,COPS_PRACTICE_TEST.skipForCalibrationAt);"
+    "ex.Trials(ex.j).trialCompleted=~ex.Trials(ex.j).trialSkippedForCalibration;"
     "ex.loopcnt(ex.j)=10; ex.goodtrial=99; ex.totalPoints=99;"
     "if COPS_PRACTICE_TEST.recalibrate"
     "    ex.Recalibration.pending=struct('nextTrial',ex.j+1,'source','trialFeedback');"
+    "end"
+    "if ex.Trials(ex.j).trialSkippedForCalibration"
+    "    ex.Trials(ex.j).practiceRepeatRequested=false;"
+    "    ex.Recalibration.pending=struct('nextTrial',ex.j+1,'source','activeTrial');"
     "end"
     "if ex.j==COPS_PRACTICE_TEST.abortAt, ex.quit=4; end"
     "ex.j=ex.j+1;"
@@ -49,7 +55,8 @@ end
 function setup(~)
 global COPS_PRACTICE_TEST
 COPS_PRACTICE_TEST=struct('inputs',{{}},'calibrationInputs',{{}}, ...
-    'pages',[],'abortAt',0,'failAt',0,'recalibrate',false,'repeatAt',[]);
+    'pages',[],'abortAt',0,'failAt',0,'recalibrate',false,'repeatAt',[], ...
+    'skipForCalibrationAt',[]);
 end
 
 function testPracticeDataAndNumbersAreSeparateFromTaskPlan(testCase)
@@ -128,6 +135,29 @@ for k=1:2
     verifyNumElements(testCase,input.Instructions.Trials,k);
     verifyEqual(testCase,input.Recalibration.pending.nextTrial,1);
 end
+end
+
+function testActiveF6SavesSkippedPracticeCalibratesAndAdvances(testCase)
+global COPS_PRACTICE_TEST
+COPS_PRACTICE_TEST.skipForCalibrationAt=1;
+ex=fixture(); before=ex;
+[ex,file]=runPractice(testCase,ex);
+verifyEqual(testCase,[ex.Instructions.Trials.trialNumber],[1 2]);
+verifyEqual(testCase,[ex.Instructions.Trials.trialSkippedForCalibration],[true false]);
+verifyEqual(testCase,[ex.Instructions.Trials.trialCompleted],[false true]);
+verifyFalse(testCase,ex.Instructions.Trials(1).practiceRepeatRequested);
+verifyNumElements(testCase,COPS_PRACTICE_TEST.calibrationInputs,1);
+input=COPS_PRACTICE_TEST.calibrationInputs{1};
+verifyTrue(testCase,input.Instructions.Trials(1).trialSkippedForCalibration);
+verifyEqual(testCase,input.Recalibration.pending.nextTrial,1);
+verifyEqual(testCase,input.Recalibration.pending.source,'instructionPractice:1');
+verifyEqual(testCase,COPS_PRACTICE_TEST.inputs{2}.eyeCal.RXGain,2);
+verifyEqual(testCase,ex.eyeCal.RXGain,2);
+verifyEqual(testCase,ex.Trials,before.Trials);
+verifyEqual(testCase,[ex.j ex.finish ex.goodtrial ex.totalPoints],[1 3 0 0]);
+snapshot=load(fullfile(ex.Header.onlineInstructionDirName,'practice1.mat'));
+verifyTrue(testCase,snapshot.Trials.trialSkippedForCalibration);
+saved=load(file,'ex'); verifyEqual(testCase,saved.ex,ex);
 end
 
 function testAbortPreservesPracticeAndStopsBeforeTask(testCase)

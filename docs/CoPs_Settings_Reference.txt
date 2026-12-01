@@ -208,7 +208,7 @@ rew.gauss_center_continuous_range: <[min max], nonnegative degrees> Default [6 9
 
 rew.gauss_center_idx: <integer 1..4 or empty> Resolved discrete quadrant index; empty selects a random quadrant. Continuous mode does not use this index.
 
-rew.show_gauss_center_marker_overlay: <true/false> Show the reward-peak marker on an existing experimenter overlay; toggled with F6
+rew.show_gauss_center_marker_overlay: <true/false> Show the reward-peak marker on an existing experimenter overlay; configure this flag to enable or disable the marker
 
 rew.show_gauss_center_marker: <true/false> Show a white X at the reward peak on the stimulus display
 

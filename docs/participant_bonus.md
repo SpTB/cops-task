@@ -61,6 +61,8 @@ Both instruction practice trials are excluded from the points and trial count.
 Any trial with `pointsCountTowardTotal=false` is also excluded. A trial with
 `trialCompleted=false` is excluded, including its partial crossings, so F4
 during a trial does not add an unfinished trial to the paid count or average.
+F6 during an active eye-tracking trial skips that trial for recalibration;
+the skipped trial is unscored and excluded from payout in the same way.
 The original partial trial and reward events remain saved for analysis. Older
 records without a completion flag retain the recorded-trial behavior.
 Other completed task trials count, including zero-point trials; dropping

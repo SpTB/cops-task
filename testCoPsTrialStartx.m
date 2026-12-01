@@ -9,6 +9,10 @@ testCase.TestData.folder=folder;
 testCase.TestData.originalPath=path;
 repo=fileparts(mfilename('fullpath'));
 addpath(repo,fullfile(repo,'CoPs_eyelink'));
+writeMock(folder,'getComputerName',[
+    "function name=getComputerName"
+    "name='cops-trial-start-test';"
+    "end"]);
 writeMock(folder,'GetSecs',[
     "function t=GetSecs"
     "global COPS_TRIAL_START_TEST"
@@ -72,7 +76,9 @@ writeMock(folder,'KbCheck',[
     "COPS_TRIAL_START_TEST.now=COPS_TRIAL_START_TEST.now+COPS_TRIAL_START_TEST.keyboardCost;"
     "t=COPS_TRIAL_START_TEST.now; keys=false(1,256);"
     "COPS_TRIAL_START_TEST.keyboardPolls=COPS_TRIAL_START_TEST.keyboardPolls+1;"
-    "keys(4)=t>=COPS_TRIAL_START_TEST.abortAt; keys(9)=COPS_TRIAL_START_TEST.spaceHeld; down=any(keys);"
+    "keys(4)=t>=COPS_TRIAL_START_TEST.abortAt;"
+    "keys(5)=t>=COPS_TRIAL_START_TEST.calibrateAt && t<COPS_TRIAL_START_TEST.calibrateUntil;"
+    "keys(9)=COPS_TRIAL_START_TEST.spaceHeld; down=any(keys);"
     "end"]);
 writeMock(folder,'GetMouse',[
     "function varargout=GetMouse(varargin)"
@@ -125,6 +131,7 @@ writeMock(folder,'showCoPsTrialFeedbackx',[
     "function ex=showCoPsTrialFeedbackx(ex,varargin)"
     "global COPS_TRIAL_START_TEST"
     "COPS_TRIAL_START_TEST.feedbackPriority=COPS_TRIAL_START_TEST.priority;"
+    "COPS_TRIAL_START_TEST.feedbackCalls=COPS_TRIAL_START_TEST.feedbackCalls+1;"
     "% The trial has finished; pause-screen keyboard handling is tested separately."
     "end"]);
 writeMock(folder,'Eyelink',[
@@ -143,12 +150,12 @@ writeMock(folder,'Eyelink',[
     "end"
     "end"]);
 addpath(folder,'-begin');
-clear Priority readCoPsKeyboardx GetSecs Screen KbCheck KbName GetMouse Eyelink showCoPsTrialFeedbackx Datapixx WaitSecs resetAdcBuffer readCoPsAnalogx checkEyex
+clear Priority readCoPsKeyboardx GetSecs Screen KbCheck KbName GetMouse Eyelink showCoPsTrialFeedbackx Datapixx WaitSecs resetAdcBuffer readCoPsAnalogx checkEyex getComputerName
 end
 
 function teardownOnce(testCase)
 path(testCase.TestData.originalPath);
-clear Priority readCoPsKeyboardx GetSecs Screen KbCheck KbName GetMouse Eyelink showCoPsTrialFeedbackx Datapixx WaitSecs resetAdcBuffer readCoPsAnalogx checkEyex
+clear Priority readCoPsKeyboardx GetSecs Screen KbCheck KbName GetMouse Eyelink showCoPsTrialFeedbackx Datapixx WaitSecs resetAdcBuffer readCoPsAnalogx checkEyex getComputerName
 folder=testCase.TestData.folder;
 assert(strcmp(fileparts(folder),fileparts(tempname)));
 rmdir(folder,'s');
@@ -159,9 +166,9 @@ function setup(~)
 global COPS_TRIAL_START_TEST
 COPS_TRIAL_START_TEST=struct('now',50,'textures',1000,'fills',{{}},'dots',{{}}, ...
     'priority',0,'priorityCalls',[],'priorityTextureCounts',[], ...
-    'flipPriorities',[],'feedbackPriority',NaN,'failFlip',false, ...
+    'flipPriorities',[],'feedbackPriority',NaN,'feedbackCalls',0,'failFlip',false, ...
     'closed',[],'failTextureAt',Inf,'failQueueReset',false, ...
-    'gaze',[NaN NaN NaN NaN NaN NaN],'abortAt',Inf, ...
+    'gaze',[NaN NaN NaN NaN NaN NaN],'abortAt',Inf,'calibrateAt',Inf,'calibrateUntil',Inf, ...
     'clockStep',.005,'scheduledFlips',false,'ifi',1/120,'drawCost',0,'keyboardCost',0, ...
     'adcAllowed',false,'adcStart',NaN,'adcRate',2000,'waitUntil',NaN, ...
     'keyboardPolls',0,'spaceHeld',false,'focusProbeAllowed',false,'focusQueries',0,'focused',true);
@@ -195,6 +202,95 @@ ex=fixture(); ex.setup.inputMode='eyelink';
 ex=runTrial(testCase,ex,true);
 verifyEqual(testCase,COPS_TRIAL_START_TEST.closed,1001:COPS_TRIAL_START_TEST.textures);
 verifyEqual(testCase,ex.Trials(1).eyelinkPretrialDiscarded,0);
+end
+
+function testActiveF6SkipsNativeTrialWithoutPointsOrScheduledFeedback(testCase)
+global COPS_TRIAL_START_TEST
+COPS_TRIAL_START_TEST.gaze=[960 540 30 960 540 30];
+COPS_TRIAL_START_TEST.calibrateAt=53;
+ex=calibrationSkipFixture(); ex.setup.inputMode='eyelink';
+ex.totalPoints=7;
+marker=ex.exp.CoPs.rew.show_gauss_center_marker_overlay;
+ex=runTrial(testCase,ex,true);
+trial=ex.Trials(1);
+verifyTrue(testCase,isfinite(trial.times.stimOn));
+verifyGreaterThan(testCase,nnz(isfinite(trial.times.reward)),0);
+verifyGreaterThan(testCase,trial.rawPointsEvidence,0);
+verifyTrue(testCase,trial.trialSkippedForCalibration);
+verifyFalse(testCase,trial.trialCompleted);
+verifyFalse(testCase,trial.trialScored);
+verifyEqual(testCase,trial.pointsEarned,0);
+verifyEqual(testCase,[ex.j ex.quit ex.goodtrial ex.totalPoints],[2 0 0 7]);
+verifyEqual(testCase,ex.Recalibration.pending.nextTrial,2);
+verifyEqual(testCase,ex.Recalibration.pending.source,'activeTrial');
+verifyEqual(testCase,ex.exp.CoPs.rew.show_gauss_center_marker_overlay,marker);
+verifyEqual(testCase,COPS_TRIAL_START_TEST.feedbackCalls,0);
+verifyEqual(testCase,COPS_TRIAL_START_TEST.closed,1001:COPS_TRIAL_START_TEST.textures);
+verifyEqual(testCase,COPS_TRIAL_START_TEST.priority,0);
+verifyFalse(testCase,trial.practiceRepeatRequested);
+payout=calculateCoPsPayoutx(ex.Trials,ex.exp.CoPs.pay);
+verifyEqual(testCase,[payout.nTrials payout.totalPoints payout.bonusDollars],[0 0 0]);
+
+% The checkpoint/calibration owner resumes this engine at the next trial.
+% Its replacement fit must not change the fit saved with the skipped trial.
+oldCalibration=trial.eyeCal;
+ex.Recalibration.pending=[];
+ex.eyeCal.RXGain=23;
+COPS_TRIAL_START_TEST.calibrateAt=Inf;
+ex=runTrial(testCase,ex,true);
+verifyEqual(testCase,ex.j,3);
+verifyTrue(testCase,ex.Trials(2).trialCompleted);
+verifyFalse(testCase,ex.Trials(2).trialSkippedForCalibration);
+verifyEqual(testCase,ex.Trials(1).eyeCal,oldCalibration);
+verifyEqual(testCase,ex.Trials(2).eyeCal.RXGain,23);
+verifyEqual(testCase,COPS_TRIAL_START_TEST.feedbackCalls,1);
+end
+
+function testActiveF6SkipsFinalAnalogTrialBeforeCalibration(testCase)
+global COPS_TRIAL_START_TEST
+COPS_TRIAL_START_TEST.adcAllowed=true;
+COPS_TRIAL_START_TEST.calibrateAt=53;
+ex=calibrationSkipFixture(); ex.setup.inputMode='eye';
+ex.setup.dependencies.adcOn=true; ex.setup.adc.Channels=0;
+ex.j=2;
+ex=runTrial(testCase,ex,true);
+verifyTrue(testCase,isfinite(ex.Trials(2).times.stimOn));
+verifyTrue(testCase,ex.Trials(2).trialSkippedForCalibration);
+verifyFalse(testCase,ex.Trials(2).trialCompleted);
+verifyFalse(testCase,ex.Trials(2).trialScored);
+verifyEqual(testCase,[ex.j ex.quit ex.goodtrial ex.totalPoints],[3 0 0 0]);
+verifyEqual(testCase,ex.Recalibration.pending.nextTrial,3);
+verifyEqual(testCase,COPS_TRIAL_START_TEST.feedbackCalls,0);
+verifyFalse(testCase,isfield(ex,'Outro'));
+verifyGreaterThan(testCase,ex.Trials(2).Eye.n,0);
+verifyEqual(testCase,COPS_TRIAL_START_TEST.closed,1001:COPS_TRIAL_START_TEST.textures);
+end
+
+function testActiveF4TakesPriorityOverSimultaneousF6(testCase)
+global COPS_TRIAL_START_TEST
+COPS_TRIAL_START_TEST.abortAt=0;
+COPS_TRIAL_START_TEST.calibrateAt=0;
+ex=fixture(); ex.setup.inputMode='eyelink';
+ex=runTrial(testCase,ex,true);
+verifyEqual(testCase,ex.quit,4);
+verifyFalse(testCase,ex.Trials(1).trialSkippedForCalibration);
+verifyFalse(testCase,isfield(ex,'Recalibration') && ...
+    isfield(ex.Recalibration,'pending') && ~isempty(ex.Recalibration.pending));
+end
+
+function testF6WithoutEyeInputDoesNotToggleRewardMarkerOrSkipTrial(testCase)
+global COPS_TRIAL_START_TEST
+COPS_TRIAL_START_TEST.calibrateAt=0;
+COPS_TRIAL_START_TEST.calibrateUntil=50.3;
+ex=fixture(); ex.setup.inputMode='none';
+marker=ex.exp.CoPs.rew.show_gauss_center_marker_overlay;
+ex=runTrial(testCase,ex,false);
+verifyEqual(testCase,ex.quit,0);
+verifyTrue(testCase,ex.Trials(1).trialCompleted);
+verifyFalse(testCase,ex.Trials(1).trialSkippedForCalibration);
+verifyEqual(testCase,ex.exp.CoPs.rew.show_gauss_center_marker_overlay,marker);
+verifyFalse(testCase,isfield(ex,'Recalibration') && ...
+    isfield(ex.Recalibration,'pending') && ~isempty(ex.Recalibration.pending));
 end
 
 function testQueueResetErrorReleasesCurrentTrialTextures(testCase)
@@ -398,6 +494,7 @@ for number=[1 2 3 4 13]
     setup(testCase);
     ex=fixture(); ex.setup.inputMode='none';
     ex.exp.CoPs.instr.version='long';
+    ex.exp.CoPs.train.nreps=10; % explicit training-count scenario, independent of task defaults
     ex.setup.instructionPractice=true;
     ex.setup.instructionPracticeCount=max(3,number);
     ex.setup.instructionTrainingStart=4;
@@ -535,6 +632,7 @@ end
 function ex=fixture()
 evalc('ex=setDefaultsCoPs(struct());');
 ex.exp.CoPs.instr.version='short';
+ex.setup=struct('testMode',true,'viewingDistance',65,'monitorWidth',54);
 evalc('ex=getDefaultSettingsx(ex,true,initializeAdc=false);');
 ex.setup.window=101; ex.setup.screenRect=[0 0 1920 1080];
 ex.setup.refreshRate=60; ex.setup.inputSampleRate=500;
@@ -560,6 +658,19 @@ ex.exp.CoPs.sync.mode='off';
 ex=prepareCoPsPauseSchedulex(ex);
 ex=prepareCoPsTrialParamSchedules(ex);
 ex.stim.seq=buildCoPsStimulusSequencex(ex,false);
+end
+
+function ex=calibrationSkipFixture()
+ex=fixture();
+ex.exp.CoPs.ctl.nsteps=12;
+ex.exp.CoPs.ctl.max_dist_mult=1e6;
+ex.exp.CoPs.ctl.gauss_scalar=1;
+ex.exp.CoPs.rew.threshold=0.001;
+ex.exp.CoPs.timing.waitHz=2;
+ex.exp.CoPs.timing.prego_delay=0;
+ex.exp.CoPs.timing.go_delay=0;
+ex.exp.CoPs.ctl.advance_trial_with_space=true;
+ex.exp.CoPs.pauseSchedule.afterTrial(1)=true;
 end
 
 function ex=runTrial(testCase,ex,eyeOn)

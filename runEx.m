@@ -232,7 +232,7 @@ if ex.setup.keyboards.separate
         ex.setup.keyboards.participantName, ex.setup.keyboards.participantIndex);
     fprintf('CoPs experimenter keyboard: %s (PTB %d).\n', ...
         ex.setup.keyboards.experimenterName, ex.setup.keyboards.experimenterIndex);
-    fprintf('CoPs keyboards: participant SPACE/Q at pauses; experimenter F6 recalibrates at pauses, F4 quits.\n');
+    fprintf('CoPs keyboards: participant SPACE/Q at pauses; experimenter F6 recalibrates eye input (skips an active trial), F4 quits.\n');
 else
     fprintf('CoPs keyboards: shared test mode (participant keyboard is not isolated).\n');
 end

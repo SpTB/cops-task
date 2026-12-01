@@ -830,7 +830,7 @@ elseif eyeOn
     else lastEyePos = [0 0; 0 0];
     end
 end
-rewardCenterOverlayToggle_t0 = -Inf; % debounce reward-center overlay toggle (F6)
+skipForCalibration = false;
 targetCircleOverlayToggle_t0 = -Inf; % debounce target-circle overlay toggle (F8)
 gazeHeatPlot_t0 = -Inf; % debounce gaze heat plot (F9)
 overlayToggleDebounceSecs = 0.25;
@@ -1570,24 +1570,25 @@ while state ~= ex.states.BREAKFIX &&...
             disp('next trial scheduled as center fixation trial (F3)');
         end
     
-    % F6: reward-center overlay marker
+    % F6: retain this interrupted trial, calibrate, then start the next trial.
     elseif keyCode(controlKeys.F6)
-        if GetSecs - rewardCenterOverlayToggle_t0 > overlayToggleDebounceSecs
-            useOverlayGaussCenterMarker = ~useOverlayGaussCenterMarker;
-            rew.show_gauss_center_marker_overlay = double(useOverlayGaussCenterMarker);
-            ex.exp.CoPs.rew.show_gauss_center_marker_overlay = rew.show_gauss_center_marker_overlay;
-            rewardCenterOverlayToggle_t0 = GetSecs;
-            if useOverlayGaussCenterMarker
-                disp('reward center overlay ON (F6)');
-            else
-                disp('reward center overlay OFF (F6)');
+        if ismember(inputMode, {'eyelink','eye'})
+            skipForCalibration = true;
+            stimulus_active = false;
+            reward_active = false;
+            if rewOn
+                Datapixx('SetDoutValues',0);
+                Datapixx('RegWr');
             end
+            ex = requestCoPsRecalibrationx(ex,ex.j+1,'activeTrial');
+            ex.Recalibration.pending.waitForF6Release = true;
+            break
         end
     %F7: recenter
     elseif keyCode(controlKeys.F7)
         % to make sure we only re-center once per keyboard press
         if strcmp(inputMode, 'eyelink')
-            disp('Native Eyelink gaze: use tracker calibration/validation before the run');
+            disp('Native EyeLink gaze: press F6 to recalibrate.');
         elseif eyeOn && GetSecs - centerEye_t0 > .5
             ex=centerEye(ex);
             ex.Trials(ex.j).eyeRecenterCount = ex.Trials(ex.j).eyeRecenterCount + 1;
@@ -1752,7 +1753,10 @@ if isfield(ctl, 'independent_accumulation') && ctl.independent_accumulation && c
 end
 
 % Store behavioral performance
-if state == ex.states.REWARD || ~isnan(time_reward(1))
+if skipForCalibration
+    good = 0;
+    if rewOn RewardSize = 0; end
+elseif state == ex.states.REWARD || ~isnan(time_reward(1))
     good = 1;
     if rewOn RewardSize = rew.duration; end
 elseif state == ex.states.ERROR
@@ -1771,7 +1775,12 @@ if isfield(ex, 'eyeCal') && isfield(ex.eyeCal, 'Delta') && ~isempty(ex.eyeCal.De
 end
 
 ex = finalizeCoPsPointsx(ex, weighted_reward_evidence, reward_threshold, ...
-    state == ex.states.TRIALCOMPLETE, ex.quit == 0);
+    state == ex.states.TRIALCOMPLETE && ~skipForCalibration, ex.quit == 0 && ~skipForCalibration);
+ex.Trials(ex.j).trialSkippedForCalibration = skipForCalibration;
+if skipForCalibration
+    ex.Trials(ex.j).pointsCountTowardTotal = false;
+    ex.Trials(ex.j).practiceRepeatRequested = false;
+end
 
 % Experimenter-only running mean, matching the whole points used for payout.
 if ex.Trials(ex.j).trialCompleted && ~isInstructionTrial
@@ -1808,7 +1817,7 @@ end
 
 % Presentation exports reuse the generated textures after the live trial.
 % Encoding and readback never run inside the stimulus timing loop.
-if isCoPsMovieRecordingx(ex)
+if isCoPsMovieRecordingx(ex) && ~skipForCalibration
     scene = struct('windowColor',window_background_color,'textureColor',texture_background_color, ...
         'textureRect',texture_background_rect,'textureDestinationRect',textureDrawRect);
     try
@@ -1830,7 +1839,9 @@ if ~isPursuitTrial && isfield(targPositions, 'nullBackgroundGray')
     lastStep = min(ctl.nsteps, max(1, current_step - 1));
     betweenTrialGray = targPositions(lastStep).nullBackgroundGray;
 end
-ex = showCoPsTrialFeedbackx(ex, betweenTrialGray);
+if ~skipForCalibration
+    ex = showCoPsTrialFeedbackx(ex, betweenTrialGray);
+end
 
 
 % -------------------------------------------------------------------------
