@@ -472,7 +472,8 @@ gauss_dim = round(graph.texture_dims(1)*graph.size_mult); % integer reward-matri
 
 %reward_mat = gauss_rew_land(gauss_dim, [gauss_dim/2, gauss_dim/2], rew.gauss_sigma); % reward matrix
 % Resolve the fixed session center or the current reward-peak block.
-[ctr, max_peak_dist_norm] = resolveMaxPeakDistanceNormLocal(ctr, gauss_dim, ppd, rew);
+[rew, ~] = resolveCoPsGaussCenterOptionsx(rew);
+[ctr, max_peak_dist_norm, min_peak_dist_norm] = resolveMaxPeakDistanceNormLocal(ctr, gauss_dim, ppd, rew);
 ex.exp.CoPs.ctr = ctr;
 jointBlockIdx = NaN;
 jointBlockTrialIdx = NaN;
@@ -483,9 +484,9 @@ if isInstructionTrial
     reward_mat = ones(gauss_dim,gauss_dim);
 else
     [rew, jointBlockIdx, jointBlockTrialIdx] = applyCoPsJointBlockx(ex, rew, blockInfo);
-    [rew, gaussCenterCache] = loadDailyGaussCenterCoordsLocal(ex, rew, ctr, max_peak_dist_norm);
-    [rew, selected_center_norm, center_px] = selectGaussRewardCenterCoPsx(rew, gauss_dim, max_peak_dist_norm);
-    [rew, gaussCenterCache] = saveDailyGaussCenterCoordsLocal(ex, rew, selected_center_norm, ctr, max_peak_dist_norm, gaussCenterCache);
+    [rew, gaussCenterCache] = loadDailyGaussCenterCoordsLocal(ex, rew, ctr, max_peak_dist_norm, min_peak_dist_norm);
+    [rew, selected_center_norm, center_px] = selectGaussRewardCenterCoPsx(rew, gauss_dim, max_peak_dist_norm, ppd);
+    [rew, gaussCenterCache] = saveDailyGaussCenterCoordsLocal(ex, rew, selected_center_norm, ctr, max_peak_dist_norm, min_peak_dist_norm, gaussCenterCache);
     rew.gauss_center_cache = gaussCenterCache;
     ex.exp.CoPs.rew = rew;
 
@@ -503,6 +504,9 @@ ex.Trials(ex.j).gaussRewardCenterPx = center_px;
 ex.Trials(ex.j).gauss_center_free = isfield(rew, 'gauss_center_free') && ...
     ~isempty(rew.gauss_center_free) && logical(rew.gauss_center_free(1));
 ex.Trials(ex.j).gauss_center_coords = rew.gauss_center_coords;
+ex.Trials(ex.j).gauss_center_mode = rew.gauss_center_mode;
+ex.Trials(ex.j).gauss_center_idx = rew.gauss_center_idx;
+ex.Trials(ex.j).gauss_center_continuous_range = rew.gauss_center_continuous_range;
 ex.Trials(ex.j).maxPeakDistDeg = ctr.max_peak_dist_deg;
 ex.Trials(ex.j).maxPeakDistNorm = max_peak_dist_norm;
 ex.Trials(ex.j).gaussCenterCachePath = gaussCenterCache.path;
@@ -726,7 +730,12 @@ if ~isPursuitTrial
         graph.trialLogBackgroundNoiseLvl = ex.Trials(ex.j).background_noise_lvl;
         graph.trialLogTargetVisibility = ex.Trials(ex.j).target_visibility;
         graph.trialLogRunPhase = run_phase_label;
-        [stimTextures, targPositions, stimTiming] = makeStimulusCoPsx(ex.setup, ctl, ex.stim.seq{ex.j}, posT, graph, ex.j);
+        stimulusBlockIdx = jointBlockIdx;
+        if ~isfinite(stimulusBlockIdx) && any(ex.j == blockInfo.mainIdx)
+            stimulusBlockIdx = 1; % one reward-center block when joint blocks are disabled
+        end
+        [stimTextures, targPositions, stimTiming] = makeStimulusCoPsx( ...
+            ex.setup, ctl, ex.stim.seq{ex.j}, posT, graph, ex.j, stimulusBlockIdx);
         % Release this trial's textures on both normal return and errors.
         textureCleanup = onCleanup(@() Screen('Close', stimTextures));
     catch err
@@ -1188,7 +1197,6 @@ while state ~= ex.states.BREAKFIX &&...
                         if any(reward_trigger_mask) && ~reward_on
                             reward_accum_realized(reward_trigger_mask) = reward_accum_realized(reward_trigger_mask) + ...
                                 reward_accum_since_last(reward_trigger_mask);
-                            fprintf('\nReward delivered! Accumulated per target: [%s]\n', num2str(reward_accum_since_last, '%.2f '));
                             reward_cnt = reward_cnt + 1;
                             time_reward(reward_cnt) = GetSecs() - trstart;
                             reward_start = 1;
@@ -1197,7 +1205,6 @@ while state ~= ex.states.BREAKFIX &&...
                         reward_accum_since_last = sum(weighted_reward_evidence) - reward_accum_realized;
                         if (reward_accum_since_last > reward_threshold)  && ~reward_on
                             reward_accum_realized = reward_accum_realized + reward_accum_since_last;
-                            fprintf('\nReward delivered! Accumulated: %.2f\n', reward_accum_since_last);
                             % Trigger reward delivery
                             %if rewOn time_reward(ex.reward.time); end
                             reward_cnt = reward_cnt + 1;
@@ -1324,7 +1331,6 @@ while state ~= ex.states.BREAKFIX &&...
         %         reward_accum_since_last = sum(scaled_reward_vec) - reward_accum_realized; % this workds because reward_accum_realized is updated only after;
         %         if (reward_accum_since_last > rew.threshold)  && ~reward_on
         %             reward_accum_realized = reward_accum_realized + reward_accum_since_last;
-        %             fprintf('\nReward delivered! Accumulated: %.2f\n', reward_accum_since_last);
         %             % Trigger reward delivery
         %             %if rewOn time_reward(ex.reward.time); end
         %             reward_cnt = reward_cnt + 1;
@@ -1947,9 +1953,16 @@ end
 end
 
 
-function [ctr, max_peak_dist_norm] = resolveMaxPeakDistanceNormLocal(ctr, gauss_dim, ppd, rew)
+function [ctr, max_peak_dist_norm, min_peak_dist_norm] = resolveMaxPeakDistanceNormLocal(ctr, gauss_dim, ppd, rew)
 if ~isstruct(ctr)
     ctr = struct();
+end
+min_peak_dist_norm = 0;
+if strcmp(rew.gauss_center_mode, 'continuous')
+    bounds = rew.gauss_center_continuous_range;
+    ctr.min_peak_dist_deg = bounds(1);
+    ctr.max_peak_dist_deg = bounds(2);
+    min_peak_dist_norm = bounds(1) * ppd / (gauss_dim - 1);
 end
 
 fallback_norm = localDefaultGaussCenterRadiusNormLocal(rew);
@@ -1989,7 +2002,7 @@ end
 end
 
 
-function [rew, cacheInfo] = loadDailyGaussCenterCoordsLocal(ex, rew, ctr, max_peak_dist_norm)
+function [rew, cacheInfo] = loadDailyGaussCenterCoordsLocal(ex, rew, ctr, max_peak_dist_norm, min_peak_dist_norm)
 cacheInfo = initGaussCenterCacheInfoLocal(ex);
 if ~isFreeGaussCenterModeLocal(rew)
     cacheInfo.status = 'disabled';
@@ -2040,7 +2053,7 @@ if isfield(cached, 'dateString') && ~isempty(cached.dateString) && ...
     cacheInfo.status = 'date_mismatch';
     return
 end
-if ~isCenterWithinPeakRadiusLocal(coords, max_peak_dist_norm)
+if ~isCenterWithinPeakRadiusLocal(coords, max_peak_dist_norm, min_peak_dist_norm)
     cacheInfo.status = 'outside_current_radius';
     return
 end
@@ -2058,7 +2071,7 @@ cacheInfo.currentMaxPeakDistDeg = localScalarFieldValueLocal(ctr.max_peak_dist_d
 end
 
 
-function [rew, cacheInfo] = saveDailyGaussCenterCoordsLocal(ex, rew, selected_center_norm, ctr, max_peak_dist_norm, cacheInfo)
+function [rew, cacheInfo] = saveDailyGaussCenterCoordsLocal(ex, rew, selected_center_norm, ctr, max_peak_dist_norm, min_peak_dist_norm, cacheInfo)
 if strcmp(cacheInfo.status, 'explicit_coords')
     cacheInfo.coords = double(selected_center_norm(1:2));
     cacheInfo.currentMaxPeakDistDeg = localScalarFieldValueLocal(ctr.max_peak_dist_deg, NaN);
@@ -2069,7 +2082,7 @@ if ~isFreeGaussCenterModeLocal(rew) || cacheInfo.loaded || isempty(cacheInfo.pat
 end
 
 coords = double(selected_center_norm(1:2));
-if any(~isfinite(coords)) || ~isCenterWithinPeakRadiusLocal(coords, max_peak_dist_norm)
+if any(~isfinite(coords)) || ~isCenterWithinPeakRadiusLocal(coords, max_peak_dist_norm, min_peak_dist_norm)
     cacheInfo.status = 'not_saved_bad_coords';
     return
 end
@@ -2152,7 +2165,7 @@ tf = isstruct(rew) && isfield(rew, 'gauss_center_coords') && ~isempty(rew.gauss_
 end
 
 
-function tf = isCenterWithinPeakRadiusLocal(coords, max_peak_dist_norm)
+function tf = isCenterWithinPeakRadiusLocal(coords, max_peak_dist_norm, min_peak_dist_norm)
 coords = double(coords(1:2));
 if any(~isfinite(coords)) || any(coords < 0) || any(coords > 1)
     tf = false;
@@ -2162,7 +2175,8 @@ if ~isfinite(max_peak_dist_norm) || max_peak_dist_norm < 0
     tf = false;
     return
 end
-tf = norm(coords - [0.5, 0.5]) <= max_peak_dist_norm + 1e-12;
+distance_norm = norm(coords - [0.5, 0.5]);
+tf = distance_norm >= min_peak_dist_norm - 1e-12 && distance_norm <= max_peak_dist_norm + 1e-12;
 end
 
 

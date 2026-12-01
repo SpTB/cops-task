@@ -22,6 +22,18 @@ train.background_noise_lvl: <integer or vector >= -1> Training backgrounds (defa
 Arrays use balanced per-trial schedules like main-task parameters; repeated entries set proportions. The schedule is drawn once for the whole training block and retained across trials.
 Instruction tutorials use coherence 1. Training uses two targets, its configured visibility/background, and flat reward weighting; points are excluded from task totals and payout.
 
+pay - Session bonus
+
+IN USE:
+pay.mode: <'fixed' or 'per_hour'> Default 'fixed' uses max_bonus_dollar as the session bonus cap regardless of trial count or session duration. 'per_hour' retains trial-count scaling: cap = max_bonus_dollar * paidTrials / trials_per_hour.
+
+pay.max_bonus_dollar: <nonnegative dollar amount in whole cents> Maximum session bonus in fixed mode, or bonus rate per reference hour in per_hour mode. Task default 20; the generic payout fallback is 25.
+
+pay.trials_per_hour: <positive integer> Paid-trial reference count for per_hour scaling (default 180); fixed mode does not scale the cap by this value
+
+Instruction practice and training trials do not enter the paid-trial count. Welcome text shows the resolved session cap. Instruction metadata records pay_mode and configured_max_bonus_dollar; the legacy hourly_max_bonus_dollar is populated only in per_hour mode and is empty in fixed mode.
+
+
 ctl - Experimental control
 
 IN USE:
@@ -190,6 +202,12 @@ rew.gauss_sigmaUnits: <'deg' or 'px'> Units of Gaussian reward width
 
 rew.gauss_sigmaDeg: <positive number> Gaussian reward width in visual degrees when degree mode is selected
 
+rew.gauss_center_mode: <'discrete' or 'continuous'> Default 'discrete' randomly selects a quadrant center: 1=top-left, 2=top-right, 3=bottom-left, 4=bottom-right. Consecutive reward blocks use different quadrants. 'continuous' samples free coordinates; 'manual' is disabled.
+
+rew.gauss_center_continuous_range: <[min max], nonnegative degrees> Default [6 9]; minimum and maximum reward-center distance from screen center in continuous mode
+
+rew.gauss_center_idx: <integer 1..4 or empty> Resolved discrete quadrant index; empty selects a random quadrant. Continuous mode does not use this index.
+
 rew.show_gauss_center_marker_overlay: <true/false> Show the reward-peak marker on an existing experimenter overlay; toggled with F6
 
 rew.show_gauss_center_marker: <true/false> Show a white X at the reward peak on the stimulus display
@@ -197,21 +215,16 @@ rew.show_gauss_center_marker: <true/false> Show a white X at the reward peak on 
 rew.gauss_center_marker_psz: <positive number> Reward-peak marker size in pixels
 
 
-EXP1:
-rew.gauss_center_free: <true/false> Use free [x y] coordinates instead of an indexed center; rewSwitch forces this true
+RESOLVED STATE:
+rew.gauss_center_free: <true/false> Derived from gauss_center_mode: false for discrete, true for continuous
 
-rew.gauss_center_coords: <[x y] in [0,1], or empty> Fixed reward-peak coordinates; empty loads or samples a center; rewSwitch replaces them
-
-rew.gauss_center_mode: <'manual' or 'random'> Indexed center selection when gauss_center_free=false; random also requires an empty center index
+rew.gauss_center_coords: <[x y] in [0,1], or empty> Resolved reward-peak coordinates; continuous coordinates must satisfy gauss_center_continuous_range, and reward blocks replace these with their planned centers
 
 DEPRECATED, USABLE: 
 
 rew.alwaysOnEyeInBounds: <true/false> Give continuous reward while gaze is within the screen instead of using threshold-based pulses. Used for initial Lychee training, when he didn't want to look at the screen.
 
-(USED FOR OLDER VERSION, WHERE REWARD PEAK COULD BE ONLY WITHIN FEW DISCRETE LOCATIONS)
-rew.gauss_center_positions_norm: <N-by-2 numeric matrix in [0,1]> Center positions used by indexed rewards, tutorial and pursuit
-
-rew.gauss_center_idx: <positive integer or empty> Row of the center-position matrix; also helps build the tutorial sequence
+rew.gauss_center_positions_norm: <5-by-2 numeric matrix in [0,1]> Legacy center plus four quadrant positions used by pursuit targets and recording presets; discrete reward indices refer to the four quadrants independently
 
 
 DEPRECATED, NO LONGER WORKS:
@@ -222,7 +235,7 @@ rew.accum_len_fp: <positive integer> Former performance-window length; no longer
 ctr - misspelled ctl...
 
 IN USE:
-ctr.max_peak_dist_deg: <nonnegative number> Maximum distance of a reward peak from image center, in visual degrees
+ctr.max_peak_dist_deg: <nonnegative number> Legacy reward-peak radius in visual degrees; continuous sampling uses rew.gauss_center_continuous_range
 
 
 
@@ -282,10 +295,12 @@ pre.nreps: <nonnegative integer or 'all'> Number of preblock trials; 0 disables 
 
 
 
-tut - Optional tutorial trials
+tut - Disabled legacy corner-biased tutorial trials
 
-IN USE:
-tut.nreps: <nonnegative integer> Number of tutorial trials before the other phases; 0 disables them
+DEPRECATED, NO LONGER WORKS:
+The legacy tut trial block is disabled. Saved tut settings, including a positive nreps, do not add task trials. The separate instruction tutorials and practice/training flow remain controlled by instrOn, instr, and train settings.
+
+tut.nreps: <nonnegative integer> Ignored; legacy tutorial trials are disabled
 
 tut.threshold: <positive number> Reward threshold for tutorial trials
 

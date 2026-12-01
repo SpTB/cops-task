@@ -15,7 +15,7 @@ ex.exp.CoPs.sync.mode = 'off';
 ex.exp.CoPs.pre.nreps = 0;
 ex.exp.CoPs.tut.nreps = 0;
 ex.exp.CoPs.pur.nreps = 0;
-% Quote the configured bonus for one reference hour without making a plan.
+% Preview the configured cap; per_hour mode uses one reference hour of trials.
 ex.exp.nreps = ex.exp.CoPs.pay.trials_per_hour;
 ex.j = 1;
 ex.quit = 0;

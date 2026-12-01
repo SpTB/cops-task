@@ -2,9 +2,12 @@ function tests = testCoPsPayoutx
 tests=functiontests(localfunctions);
 end
 
-function testDefaultMoneySettingsHaveOneSource(testCase)
+function testTaskMoneySettingsRoundTripAndBothDefaultsUseFixedMode(testCase)
 evalc('ex=setDefaultsCoPs(struct());');
-verifyEqual(testCase,ex.exp.CoPs.pay,resolveCoPsPayx());
+verifyEqual(testCase,ex.exp.CoPs.pay,resolveCoPsPayx(ex.exp.CoPs.pay));
+verifyEqual(testCase,ex.exp.CoPs.pay.mode,'fixed');
+fallback=resolveCoPsPayx();
+verifyEqual(testCase,fallback.mode,'fixed');
 verifyFalse(testCase,isfield(ex.exp.CoPs,'ins'));
 end
 
@@ -25,8 +28,8 @@ t(2).isInstructionTutorial=true;
 t(5).pointsCountTowardTotal=false;
 p=calculateCoPsPayoutx(t,resolveCoPsPayx());
 verifyEqual(testCase,p.trialMask,[false false true true false]);
-verifyEqual(testCase,[p.totalPoints p.nTrials p.averagePointsPerTrial p.bonusDollars],[28 2 14 0.13]);
-verifyEqual(testCase,p.maxBonusDollars,0.27);
+verifyEqual(testCase,[p.totalPoints p.nTrials p.averagePointsPerTrial p.bonusDollars],[28 2 14 12.5]);
+verifyEqual(testCase,p.maxBonusDollars,25);
 verifyEqual(testCase,p.equivalentHours,2/180);
 end
 
@@ -34,16 +37,26 @@ function testZeroPointTrialsCountAndFractionalEvidenceDoesNot(testCase)
 t=trialsWithPoints([0 20]);
 t(1).pointsEarned=100.9; t(2).pointsEarned=200.9;
 p=calculateCoPsPayoutx(t,resolveCoPsPayx());
-verifyEqual(testCase,[p.totalPoints p.nTrials p.averagePointsPerTrial p.bonusDollars],[20 2 10 0.08]);
+verifyEqual(testCase,[p.totalPoints p.nTrials p.averagePointsPerTrial p.bonusDollars],[20 2 10 7.95]);
 end
 
 function testEmptyAndPracticeOnlyRunsEarnZero(testCase)
-pay=resolveCoPsPayx();
-p=calculateCoPsPayoutx(struct([]),pay);
-verifyEqual(testCase,[p.nTrials p.totalPoints p.bonusDollars],[0 0 0]);
-t=trialsWithPoints(100); t.isInstructionTutorial=true;
-p=calculateCoPsPayoutx(t,pay);
-verifyEqual(testCase,[p.nTrials p.totalPoints p.bonusDollars],[0 0 0]);
+for mode={'fixed','per_hour'}
+    pay=resolveCoPsPayx(struct('mode',mode{1}));
+    p=calculateCoPsPayoutx(struct([]),pay);
+    verifyEqual(testCase,[p.nTrials p.totalPoints p.bonusDollars],[0 0 0]);
+    verifyEqual(testCase,p.equivalentHours,0);
+    if strcmp(mode{1},'fixed')
+        verifyEqual(testCase,p.maxBonusDollars,25);
+        cap=getCoPsBonusCapx(0,pay);
+        verifyEqual(testCase,cap.maxBonusDollars,25);
+    else
+        verifyEqual(testCase,p.maxBonusDollars,0);
+    end
+    t=trialsWithPoints(100); t.isInstructionTutorial=true;
+    p=calculateCoPsPayoutx(t,pay);
+    verifyEqual(testCase,[p.nTrials p.totalPoints p.bonusDollars],[0 0 0]);
+end
 end
 
 function testBothCurvesAreMonotoneBoundedAndReachCapOnlyAtThreshold(testCase)
@@ -97,9 +110,9 @@ verifyError(testCase,@() getCoPsEarnedPointsx(struct('pointsEarned',10)), ...
     'getCoPsEarnedPointsx:MissingRewardEvents');
 end
 
-function testSessionLengthScalesBothCurves(testCase)
+function testPerHourSessionLengthScalesBothCurves(testCase)
 for transform={'linear','logit'}
-    pay=resolveCoPsPayx(struct('transform',transform{1}));
+    pay=resolveCoPsPayx(struct('transform',transform{1},'mode','per_hour'));
     for n=[1 90 180 360]
         maximum=calculateCoPsPayoutx(trialsWithPoints(repmat(25,1,n)),pay);
         midpoint=calculateCoPsPayoutx(trialsWithPoints(repmat(14,1,n)),pay);
@@ -111,8 +124,26 @@ for transform={'linear','logit'}
 end
 end
 
+function testFixedCapDoesNotDependOnSessionLengthForEitherCurve(testCase)
+for transform={'linear','logit'}
+    pay=resolveCoPsPayx(struct('transform',transform{1},'mode','fixed'));
+    for n=[1 90 180 360]
+        maximum=calculateCoPsPayoutx(trialsWithPoints(repmat(25,1,n)),pay);
+        midpoint=calculateCoPsPayoutx(trialsWithPoints(repmat(14,1,n)),pay);
+        verifyEqual(testCase,maximum.maxBonusDollarsUnrounded,25);
+        verifyEqual(testCase,maximum.maxBonusDollars,25);
+        verifyEqual(testCase,maximum.bonusDollars,25);
+        verifyEqual(testCase,midpoint.maxBonusDollars,25);
+        verifyEqual(testCase,midpoint.bonusDollars,12.5);
+        verifyEqual(testCase,midpoint.bonusFraction,0.5,'AbsTol',1e-12);
+        verifyEqual(testCase,maximum.equivalentHours,n/180);
+        verifyEqual(testCase,midpoint.equivalentHours,n/180);
+    end
+end
+end
+
 function testPaidTrialsDetermineCapIncludingZeroPointTrials(testCase)
-pay=resolveCoPsPayx();
+pay=resolveCoPsPayx(struct('mode','per_hour'));
 t=trialsWithPoints([200 0 25]);
 t(1).isInstructionTutorial=true;
 p=calculateCoPsPayoutx(t,pay);
@@ -122,21 +153,41 @@ verifyEqual(testCase,p.averagePointsPerTrial,12.5);
 end
 
 function testScaleBeforeRoundingCurrency(testCase)
-p=calculateCoPsPayoutx(trialsWithPoints([19 19 19]),resolveCoPsPayx());
+pay=resolveCoPsPayx(struct('mode','per_hour'));
+p=calculateCoPsPayoutx(trialsWithPoints([19 19 19]),pay);
 % $25 * 3/180 * (19-3)/(25-3) = $0.30303..., floored once.
 verifyEqual(testCase,p.bonusDollars,0.30);
 verifyEqual(testCase,p.maxBonusDollars,0.41);
 verifyEqual(testCase,p.maxBonusDollarsUnrounded,25*3/180,'AbsTol',1e-12);
-p=calculateCoPsPayoutx(trialsWithPoints(repmat(25,1,120)),resolveCoPsPayx());
+p=calculateCoPsPayoutx(trialsWithPoints(repmat(25,1,120)),pay);
 verifyEqual(testCase,p.bonusDollars,16.66);
 verifyEqual(testCase,p.maxBonusCents,1666);
 end
 
 function testReferenceTrialCountIsConfigurable(testCase)
-pay=resolveCoPsPayx(struct('max_bonus_dollar',30,'trials_per_hour',360));
+pay=resolveCoPsPayx(struct('max_bonus_dollar',30,'trials_per_hour',360,'mode','per_hour'));
 p=calculateCoPsPayoutx(trialsWithPoints(repmat(25,1,180)),pay);
 verifyEqual(testCase,p.bonusDollars,15);
 verifyEqual(testCase,p.equivalentHours,0.5);
+end
+
+function testFixedReferenceTrialCountChangesOnlyInformationalHours(testCase)
+pay=resolveCoPsPayx(struct('max_bonus_dollar',30,'trials_per_hour',360,'mode','fixed'));
+p=calculateCoPsPayoutx(trialsWithPoints(repmat(25,1,180)),pay);
+verifyEqual(testCase,p.bonusDollars,30);
+verifyEqual(testCase,p.maxBonusDollars,30);
+verifyEqual(testCase,p.equivalentHours,0.5);
+end
+
+function testPayoutModeValidationAndCaseNormalization(testCase)
+inputs={'FiXeD','PeR_HoUr'};
+expected={'fixed','per_hour'};
+for k=1:numel(inputs)
+    pay=resolveCoPsPayx(struct('mode',inputs{k}));
+    verifyEqual(testCase,pay.mode,expected{k});
+end
+verifyError(testCase,@() resolveCoPsPayx(struct('mode','hourly')), ...
+    'MATLAB:unrecognizedStringChoice');
 end
 
 function testInterruptedTrialDoesNotChangePayoutOrTrialCount(testCase)
@@ -145,13 +196,18 @@ t(1).trialCompleted=true; t(2).trialCompleted=false;
 p=calculateCoPsPayoutx(t,resolveCoPsPayx());
 verifyEqual(testCase,p.trialMask,[true false]);
 verifyEqual(testCase,p.trialPoints,[14 500]); % retain raw crossing counts for audit
-verifyEqual(testCase,[p.nTrials p.totalPoints p.averagePointsPerTrial p.bonusDollars],[1 14 14 0.06]);
+verifyEqual(testCase,[p.nTrials p.totalPoints p.averagePointsPerTrial p.bonusDollars],[1 14 14 12.5]);
+verifyEqual(testCase,p.maxBonusDollars,25);
+completed=calculateCoPsPayoutx(t(1),resolveCoPsPayx());
+verifyEqual(testCase,p.maxBonusDollars,completed.maxBonusDollars);
+verifyEqual(testCase,p.bonusDollars,completed.bonusDollars);
 end
 
 function testInterruptedTrialWithoutRewardLogCanStillFinalize(testCase)
 t=struct('trialCompleted',false);
 p=calculateCoPsPayoutx(t,resolveCoPsPayx());
 verifyEqual(testCase,[p.nTrials p.totalPoints p.bonusDollars],[0 0 0]);
+verifyEqual(testCase,p.maxBonusDollars,25);
 verifyFalse(testCase,p.trialMask);
 end
 

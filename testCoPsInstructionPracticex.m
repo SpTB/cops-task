@@ -161,7 +161,7 @@ end
 
 function testLongRunsExactlyTenTrainingTrialsAfterDynamicPractice(testCase)
 global COPS_PRACTICE_TEST
-ex=fixture(); ex.exp.CoPs.instr.version='long'; before=ex;
+ex=fixture(); ex.exp.CoPs.instr.version='long'; ex.exp.CoPs.train.nreps=10; before=ex;
 [ex,file]=runPractice(testCase,ex);
 verifyNumElements(testCase,ex.Instructions.Trials,13);
 verifyEqual(testCase,ex.Instructions.trainingStartTrial,4);
@@ -185,7 +185,7 @@ end
 function testLongRepeatsStillLeaveExactlyTenTrainingTrials(testCase)
 global COPS_PRACTICE_TEST
 COPS_PRACTICE_TEST.repeatAt=1:20;
-ex=fixture(); ex.exp.CoPs.instr.version='long';
+ex=fixture(); ex.exp.CoPs.instr.version='long'; ex.exp.CoPs.train.nreps=10;
 [ex,~]=runPractice(testCase,ex);
 verifyNumElements(testCase,ex.Instructions.Trials,16);
 verifyEqual(testCase,ex.Instructions.trainingStartTrial,7);
@@ -197,7 +197,7 @@ end
 function testLongCanContinueAfterOneRepeat(testCase)
 global COPS_PRACTICE_TEST
 COPS_PRACTICE_TEST.repeatAt=3;
-ex=fixture(); ex.exp.CoPs.instr.version='long';
+ex=fixture(); ex.exp.CoPs.instr.version='long'; ex.exp.CoPs.train.nreps=10;
 [ex,~]=runPractice(testCase,ex);
 verifyNumElements(testCase,ex.Instructions.Trials,14);
 verifyEqual(testCase,ex.Instructions.trainingStartTrial,5);

@@ -50,7 +50,7 @@ verifyTrue(testCase,a.showCursor);
 verifyFalse(testCase,a.soundOn);
 verifyEqual(testCase,a.syncMode,'off');
 verifyFalse(testCase,a.overlayOn);
-verifyEqual(testCase,[c.length c.targetNum c.visibility c.background],[10 2 1 -1]);
+verifyEqual(testCase,[c.length c.targetNum c.visibility c.background],[10 2 1 1]);
 verifyEmpty(testCase,c.targetRadius);
 verifyEqual(testCase,c.backgroundColor,180);
 verifyTrue(testCase,c.mouseVisible);
@@ -159,7 +159,9 @@ evalc('ex=setDefaultsCoPs(struct());');
 ex.exp.CoPs.ctl.gauss_scalar=4;
 ex=configureCoPsRecordingx(ex,COPS_RECEX_TEST.args.recording);
 verifyEqual(testCase,ex.exp.CoPs.ctl.gauss_scalar,1);
-verifyFalse(testCase,ex.exp.CoPs.rew.gauss_center_free);
+verifyTrue(testCase,ex.exp.CoPs.rew.gauss_center_free);
+verifyEqual(testCase,ex.exp.CoPs.rew.gauss_center_mode,'continuous');
+verifyEqual(testCase,ex.exp.CoPs.rew.gauss_center_continuous_range,[0 0]);
 [~,center,px]=selectGaussRewardCenterCoPsx(ex.exp.CoPs.rew,101,0);
 verifyEqual(testCase,center,[0.5 0.5]);
 multiplier=gauss_rew_land(101,px,8)*(ex.exp.CoPs.ctl.gauss_scalar-1)+1;
@@ -177,7 +179,8 @@ for corner=1:4
     verifyEqual(testCase,ex.setup.recording.rewardLandscape,corner);
     verifyEqual(testCase,ex.setup.recording.targetDrift,1.5);
     verifyFalse(testCase,rew.gauss_center_free);
-    verifyEqual(testCase,rew.gauss_center_mode,'manual');
+    verifyEqual(testCase,rew.gauss_center_mode,'discrete');
+    verifyEqual(testCase,rew.gauss_center_idx,corner);
     verifyEqual(testCase,rew.gauss_center_coords,centers(corner,:));
     [~,center,px]=selectGaussRewardCenterCoPsx(rew,101,0);
     verifyEqual(testCase,center,centers(corner,:));
@@ -212,6 +215,7 @@ end
 function testRecordingOverridesAreLocalToTheRecording(testCase)
 global COPS_RECEX_TEST
 evalc('base=setDefaultsCoPs(struct());');
+originalReward=base.exp.CoPs.rew;
 for background=[-1 0 1]
     invoke(testCase,targetRadius=1.25,backgroundColor=[0 64 255],background=background, ...
         independentAccumulation=true,rewardThreshold=300);
@@ -230,7 +234,7 @@ verifyEqual(testCase,ex.exp.CoPs.graph.solidBackgroundColor,180);
 verifyFalse(testCase,ex.exp.CoPs.ctl.independent_accumulation);
 verifyEqual(testCase,ex.exp.CoPs.rew.threshold,325);
 verifyFalse(testCase,base.exp.CoPs.ctl.independent_accumulation);
-verifyEqual(testCase,base.exp.CoPs.rew.threshold,150);
+verifyEqual(testCase,base.exp.CoPs.rew,originalReward);
 end
 
 function testOutputDirectoryResolvesAbsolutePathWithoutSessionSubfolder(testCase)

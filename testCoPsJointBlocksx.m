@@ -15,6 +15,101 @@ rng(testCase.TestData.originalRng);
 end
 
 
+function testDefaultsSelectDiscreteQuadrantsAndContinuousRange(testCase)
+evalc('ex = setDefaultsCoPs(struct());');
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_mode, 'discrete');
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_continuous_range, [6 9]);
+
+ex = localMinimalExperiment();
+ex.exp.CoPs.rew = rmfield(ex.exp.CoPs.rew, ...
+    {'gauss_center_mode', 'gauss_center_continuous_range'});
+ex.exp.CoPs.ctl.numBlocks = 100;
+ex.exp.CoPs.ctl.rewPeakDistFromPrev = 0;
+ex = prepareCoPsJointBlocksx(ex);
+expectedCenters = [0.25 0.25; 0.75 0.25; 0.25 0.75; 0.75 0.75];
+indices = ex.exp.CoPs.ctl.jointBlockCenterIndices;
+
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_mode, 'discrete');
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_continuous_range, [6 9]);
+verifyFalse(testCase, ex.exp.CoPs.rew.gauss_center_free);
+verifyEqual(testCase, unique(indices), 1:4);
+verifyTrue(testCase, all(diff(indices) ~= 0));
+verifyEqual(testCase, ex.exp.CoPs.ctl.jointBlockCenters, expectedCenters(indices, :));
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_idx, indices(1));
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_coords, expectedCenters(indices(1), :));
+end
+
+
+function testDiscreteCentersStayStableAndChangeAtBlockBoundaries(testCase)
+ex = localMinimalExperiment();
+ex.exp.CoPs.rew.gauss_center_mode = 'discrete';
+ex.exp.CoPs.ctl.numBlocks = 20;
+ex = prepareCoPsJointBlocksx(ex);
+ctl = ex.exp.CoPs.ctl;
+blockInfo = getCoPsTrialBlockInfox(ex);
+[~, geometry] = drawRewPeak(0, ex);
+degreesPerNorm = localDegreesPerNorm(ex);
+switchDistanceDeg = sqrt(sum(diff(ctl.jointBlockCenters, 1, 1).^2, 2)) * degreesPerNorm;
+verifyGreaterThanOrEqual(testCase, switchDistanceDeg, ctl.rewPeakDistFromPrev);
+
+staleReward = ex.exp.CoPs.rew;
+staleReward.gauss_center_idx = 1;
+staleReward.gauss_center_coords = [0.5 0.5];
+staleReward.gauss_center_free = true;
+for mainTrial = 1:ex.exp.nreps
+    ex.j = blockInfo.mainIdx(mainTrial);
+    [rew, blockIdx, withinBlock] = applyCoPsJointBlockx(ex, staleReward, blockInfo);
+    expectedBlock = find(mainTrial <= ctl.jointBlockEndMainTrials, 1);
+    verifyEqual(testCase, blockIdx, expectedBlock);
+    verifyEqual(testCase, withinBlock, mainTrial - ctl.jointBlockStartMainTrials(expectedBlock) + 1);
+    verifyFalse(testCase, rew.gauss_center_free);
+    verifyEqual(testCase, rew.gauss_center_idx, ctl.jointBlockCenterIndices(expectedBlock));
+    [resolvedReward, center] = selectGaussRewardCenterCoPsx(rew, geometry.gauss_dim, 0, geometry.ppd);
+    verifyEqual(testCase, center, ctl.jointBlockCenters(expectedBlock, :));
+    verifyEqual(testCase, resolvedReward.gauss_center_idx, ctl.jointBlockCenterIndices(expectedBlock));
+end
+end
+
+
+function testImpossibleDiscreteSwitchDistanceRejected(testCase)
+ex = localMinimalExperiment();
+ex.exp.CoPs.rew.gauss_center_mode = 'discrete';
+ex.exp.CoPs.ctl.numBlocks = 2;
+ex.exp.CoPs.ctl.rewPeakDistFromPrev = 100;
+verifyError(testCase, @() prepareCoPsJointBlocksx(ex), ...
+    'prepareCoPsJointBlocksx:NoFeasibleCenter');
+end
+
+
+function testContinuousDefaultRangeOverridesLegacyRadius(testCase)
+ex = localMinimalExperiment();
+ex.exp.CoPs.rew = rmfield(ex.exp.CoPs.rew, 'gauss_center_continuous_range');
+ex.exp.CoPs.ctr.max_peak_dist_deg = 0;
+ex.exp.CoPs.ctl.numBlocks = 20;
+ex = prepareCoPsJointBlocksx(ex);
+verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_continuous_range, [6 9]);
+centers = ex.exp.CoPs.ctl.jointBlockCenters;
+eccentricityDeg = sqrt(sum((centers - [0.5 0.5]).^2, 2)) * localDegreesPerNorm(ex);
+verifyGreaterThanOrEqual(testCase, eccentricityDeg, 6 - 1e-10);
+verifyLessThanOrEqual(testCase, eccentricityDeg, 9 + 1e-10);
+end
+
+
+function testManualModeRejectedBeforePlanningAndApplication(testCase)
+ex = localMinimalExperiment();
+ex.exp.CoPs.rew.gauss_center_mode = 'manual';
+verifyError(testCase, @() prepareCoPsJointBlocksx(ex), ...
+    'resolveCoPsGaussCenterOptionsx:DisabledManualMode');
+
+ex = prepareCoPsJointBlocksx(localMinimalExperiment());
+ex.j = 1;
+rew = ex.exp.CoPs.rew;
+rew.gauss_center_mode = 'manual';
+verifyError(testCase, @() applyCoPsJointBlockx(ex, rew), ...
+    'resolveCoPsGaussCenterOptionsx:DisabledManualMode');
+end
+
+
 function testFixedBlocksDefineMainLength(testCase)
 ex = localMinimalExperiment();
 ex.exp.CoPs.ctl.numBlocks = 4;
@@ -27,6 +122,7 @@ verifyEqual(testCase, ex.exp.CoPs.ctl.jointBlockLengths, [7 7 7 7]);
 verifyEqual(testCase, ex.exp.CoPs.ctl.jointBlockStartMainTrials, [1 8 15 22]);
 verifyEqual(testCase, ex.exp.CoPs.ctl.jointBlockEndMainTrials, [7 14 21 28]);
 verifyTrue(testCase, ex.exp.CoPs.rew.gauss_center_free);
+verifyTrue(testCase, all(isnan(ex.exp.CoPs.ctl.jointBlockCenterIndices)));
 verifyEqual(testCase, ex.exp.CoPs.rew.gauss_center_coords, ...
     ex.exp.CoPs.ctl.jointBlockCenters(1, :));
 end
@@ -57,8 +153,9 @@ end
 function testRewardCentersRespectEccentricityAndSwitchDistance(testCase)
 ex = localMinimalExperiment();
 ex.exp.CoPs.ctl.numBlocks = 20;
-ex.exp.CoPs.ctr.min_peak_dist_deg = 2;
-ex.exp.CoPs.ctr.max_peak_dist_deg = 8;
+ex.exp.CoPs.rew.gauss_center_continuous_range = [2 8];
+ex.exp.CoPs.ctr.min_peak_dist_deg = 0;
+ex.exp.CoPs.ctr.max_peak_dist_deg = 0; % new reward range overrides legacy ctr limits
 ex.exp.CoPs.ctl.rewPeakDistFromPrev = 5;
 ex = prepareCoPsJointBlocksx(ex);
 centers = ex.exp.CoPs.ctl.jointBlockCenters;
@@ -130,7 +227,7 @@ end
 function testImpossibleRewardSwitchDistanceRejected(testCase)
 ex = localMinimalExperiment();
 ex.exp.CoPs.ctl.numBlocks = 2;
-ex.exp.CoPs.ctr.max_peak_dist_deg = 0;
+ex.exp.CoPs.rew.gauss_center_continuous_range = [0 0];
 ex.exp.CoPs.ctl.rewPeakDistFromPrev = 1;
 verifyError(testCase, @() prepareCoPsJointBlocksx(ex), ...
     'prepareCoPsJointBlocksx:NoFeasibleCenter');
@@ -171,8 +268,9 @@ for pursuitPriority = [true false]
     ex.exp.CoPs.instrOn = true;
     ex = prepareCoPsJointBlocksx(ex);
     info = getCoPsTrialBlockInfox(ex);
-    verifyEqual(testCase, getCoPsTotalRepsx(ex), ex.exp.nreps + 7);
-    verifyEqual(testCase, info.mainIdx(1), 6 + 2 * double(pursuitPriority));
+    verifyEqual(testCase, getCoPsTotalRepsx(ex), ex.exp.nreps + 5);
+    verifyEmpty(testCase, info.tutorialIdx);
+    verifyEqual(testCase, info.mainIdx(1), 4 + 2 * double(pursuitPriority));
 
     for j = [info.instructionIdx info.tutorialIdx info.preIdx info.pursuitIdx]
         ex.j = j;
@@ -208,7 +306,7 @@ ex.j = 1;
 verifyError(testCase, @() applyCoPsJointBlockx(ex, ex.exp.CoPs.rew), ...
     'applyCoPsJointBlockx:JointBlocksNotPrepared');
 
-ex.exp.CoPs.tut.nreps = 1;
+ex.exp.CoPs.pre.nreps = 1;
 [rew, idx, withinBlock] = applyCoPsJointBlockx(ex, ex.exp.CoPs.rew);
 verifyEqual(testCase, rew, ex.exp.CoPs.rew);
 verifyTrue(testCase, isnan(idx));
@@ -227,6 +325,27 @@ ex = prepareCoPsJointBlocksx(localMinimalExperiment());
 ex.j = 1;
 ex.exp.CoPs.ctl.jointBlockCenters(1, 1) = NaN;
 verifyError(testCase, @() applyCoPsJointBlockx(ex, ex.exp.CoPs.rew), ...
+    'applyCoPsJointBlockx:BadJointBlockPlan');
+end
+
+
+function testDiscretePlanRejectsMismatchedQuadrantAndRepeatedIndices(testCase)
+ex = localMinimalExperiment();
+ex.exp.CoPs.rew.gauss_center_mode = 'discrete';
+ex = prepareCoPsJointBlocksx(ex);
+ex.j = 1;
+bad = ex;
+bad.exp.CoPs.ctl.jointBlockCenterIndices(1) = 0;
+verifyError(testCase, @() applyCoPsJointBlockx(bad, bad.exp.CoPs.rew), ...
+    'applyCoPsJointBlockx:BadJointBlockPlan');
+bad = ex;
+bad.exp.CoPs.ctl.jointBlockCenters(1, :) = [0.5 0.5];
+verifyError(testCase, @() applyCoPsJointBlockx(bad, bad.exp.CoPs.rew), ...
+    'applyCoPsJointBlockx:BadJointBlockPlan');
+bad = ex;
+bad.exp.CoPs.ctl.jointBlockCenterIndices(2) = bad.exp.CoPs.ctl.jointBlockCenterIndices(1);
+bad.exp.CoPs.ctl.jointBlockCenters(2, :) = bad.exp.CoPs.ctl.jointBlockCenters(1, :);
+verifyError(testCase, @() applyCoPsJointBlockx(bad, bad.exp.CoPs.rew), ...
     'applyCoPsJointBlockx:BadJointBlockPlan');
 end
 
@@ -287,6 +406,7 @@ ex.exp.CoPs.ctl = struct('jointBlocks', true, 'numBlocks', 4, ...
     'blockMeanTrials', 5, 'blockTransRange', 0, 'rewPeakDistFromPrev', 5);
 ex.exp.CoPs.ctr = struct('max_peak_dist_deg', 10);
 ex.exp.CoPs.rew = struct('gauss_center_free', false, ...
+    'gauss_center_mode', 'continuous', 'gauss_center_continuous_range', [0 10], ...
     'gauss_center_coords', [0.5 0.5], 'threshold', 250);
 ex.exp.CoPs.graph = struct('texture_dims', [320 320], 'size_mult', 3, 'imgs', []);
 ex.exp.CoPs.dirs.all = fullfile(fileparts(mfilename('fullpath')), 'test_data', 'test_stim');

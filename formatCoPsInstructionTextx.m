@@ -4,7 +4,8 @@ if nargin < 1, pay = struct(); end
 if nargin < 2, stage = 'welcome'; end
 if nargin < 3, ctl = struct(); end
 pay = resolveCoPsPayx(pay);
-% Standalone calls preview one reference hour; the renderer supplies the plan.
+% Standalone previews use the reference trial count; only per_hour scales by it.
+% The renderer supplies the paid-trial plan for session-specific copy.
 if nargin < 4, nTrials = pay.trials_per_hour; end
 if nargin < 5, version = 'short'; end
 if nargin < 6, train = struct(); end

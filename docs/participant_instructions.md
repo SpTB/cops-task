@@ -125,8 +125,8 @@ runInstr('short')
 `runInstr(instrVersion)` opens a local window. SPACE advances and F4 exits.
 It skips all tutorial, training, and main trials, tracker/DAQ initialization,
 subject dialogs, question alerts, and data saving. The long preview includes
-the training introduction text. The bonus amount illustrates one reference
-hour using the configured pay settings. An optional `ex = runInstr(...)`
+the training introduction text. The bonus amount uses the configured fixed
+session cap, or one reference hour when `pay.mode='per_hour'`. An optional `ex = runInstr(...)`
 returns the displayed text and acknowledgements.
 
 Only the explicit `mouse_mini` and `test1` simulation profiles use the mouse
@@ -160,7 +160,8 @@ when the preview is resized.
 The maximum bonus stated in the text is configured in `setDefaultsCoPs.m`:
 
 ```matlab
-pay.max_bonus_dollar = 25; % maximum per trials_per_hour paid trials
+pay.mode = 'fixed'; % 'fixed' or 'per_hour'
+pay.max_bonus_dollar = 20; % maximum per session in fixed mode
 pay.trials_per_hour = 180;
 instr.version = 'long'; % 'short' retains the original flow
 instr.targetVisibility = 1;
@@ -169,12 +170,15 @@ train.visibility = 1;
 train.background_noise_lvl = 1;
 ```
 
-The hourly bonus amount is saved as `ex.exp.CoPs.pay.max_bonus_dollar`.
-The welcome text quotes that amount scaled by planned paid trials divided by
-`pay.trials_per_hour`: $12.50 for 90 paid trials or $50 for 360 with the
-example settings above. All instruction tutorials and training are excluded.
-The final payout uses the same scaling based on eligible trials actually
-recorded. All money settings are in `pay`;
+The configured maximum is saved as `ex.exp.CoPs.pay.max_bonus_dollar`.
+The default `pay.mode='fixed'` quotes that amount as the session cap regardless
+of trial count: $20 for either 90 or 360 trials with the example settings above.
+Set `pay.mode='per_hour'` to restore scaling by planned paid trials divided by
+`pay.trials_per_hour`: $10 for 90 trials or $40 for 360 at $20 per 180 trials.
+All instruction tutorials and training are excluded from paid points and trials.
+The final payout applies performance to the fixed cap, or to a per-hour cap
+based on eligible trials actually recorded. A session with no eligible trials earns zero.
+All money settings are in `pay`;
 see [Participant bonus](participant_bonus.md) for thresholds and curves.
 `instr.version` is saved as `ex.exp.CoPs.instr.version`; the `instrVersion`
 argument overrides it. Configurations without a version retain the short flow.
@@ -272,8 +276,10 @@ The selected version is saved in `ex.Instructions.version`. The exact copy,
 amount, screen timestamps, stage (`welcome`, `targets`, `dynamic`, `training`,
 or `ready`), and acknowledgement of every page are saved in
 `ex.Instructions.pages`. `max_bonus_dollar` in each page is the quoted session
-cap; `hourly_max_bonus_dollar`, `trials_per_hour`, and `planned_paid_trials`
-record how it was scaled. The original top-level `ex.Instructions` fields still
+cap. `pay_mode` and `configured_max_bonus_dollar` record the selected mode and
+configured amount. `hourly_max_bonus_dollar` is empty for fixed mode and holds
+the configured hourly amount for per-hour mode; `trials_per_hour` and
+`planned_paid_trials` retain the trial-count reference. The original top-level `ex.Instructions` fields still
 describe the welcome page. Completed trial data are saved before showing the
 next page, and page acknowledgements are checkpointed before the next trial.
 

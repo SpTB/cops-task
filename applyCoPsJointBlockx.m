@@ -30,7 +30,8 @@ if isempty(mainTrialIdx)
     return
 end
 
-requiredFields = {'jointBlockStartMainTrials', 'jointBlockEndMainTrials', 'jointBlockCenters'};
+requiredFields = {'jointBlockStartMainTrials', 'jointBlockEndMainTrials', ...
+    'jointBlockCenters', 'jointBlockCenterIndices'};
 if ~all(isfield(ctl, requiredFields))
     error('applyCoPsJointBlockx:JointBlocksNotPrepared', ...
         'Joint blocks must be initialized with prepareCoPsJointBlocksx before running trials.');
@@ -38,17 +39,31 @@ end
 starts = double(ctl.jointBlockStartMainTrials(:)');
 ends = double(ctl.jointBlockEndMainTrials(:)');
 centers = double(ctl.jointBlockCenters);
+centerIndices = double(ctl.jointBlockCenterIndices(:)');
+[rew, discreteCenters] = resolveCoPsGaussCenterOptionsx(rew);
 if isempty(ends) || numel(starts) ~= numel(ends) || ...
         any(~isfinite([starts ends])) || any(starts ~= round(starts)) || ...
         any(ends ~= round(ends)) || any(ends < starts) || ...
         ~isequal(starts, [1 ends(1:end-1) + 1]) || ends(end) ~= blockInfo.mainN || ...
         size(centers, 1) ~= numel(ends) || size(centers, 2) ~= 2 || ...
-        any(~isfinite(centers(:))) || any(centers(:) < 0 | centers(:) > 1)
+        any(~isfinite(centers(:))) || any(centers(:) < 0 | centers(:) > 1) || ...
+        numel(centerIndices) ~= numel(ends)
     error('applyCoPsJointBlockx:BadJointBlockPlan', ...
         'Joint block ranges and centers must cover all main trials with finite [0,1] coordinates.');
 end
+if strcmp(rew.gauss_center_mode, 'discrete')
+    if any(~isfinite(centerIndices)) || any(centerIndices ~= round(centerIndices)) || ...
+            any(centerIndices < 1 | centerIndices > size(discreteCenters, 1)) || ...
+            any(diff(centerIndices) == 0) || ~isequal(centers, discreteCenters(centerIndices, :))
+        error('applyCoPsJointBlockx:BadJointBlockPlan', ...
+            'Discrete reward blocks must use distinct consecutive quadrants with matching coordinates.');
+    end
+elseif any(~isnan(centerIndices))
+    error('applyCoPsJointBlockx:BadJointBlockPlan', ...
+        'Continuous reward blocks must use NaN center indices.');
+end
 blockIdx = find(mainTrialIdx <= ends, 1, 'first');
-rew.gauss_center_free = true;
+rew.gauss_center_idx = centerIndices(blockIdx);
 rew.gauss_center_coords = centers(blockIdx, :);
 blockTrialIdx = mainTrialIdx - starts(blockIdx) + 1;
 end

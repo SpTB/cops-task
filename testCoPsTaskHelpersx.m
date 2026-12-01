@@ -25,6 +25,40 @@ for index = 1:numel(names)
 end
 end
 
+function testRewardCenterFallbackUsesAllFourDiscreteQuadrants(testCase)
+ex.setup.screenRect = [0 0 201 101];
+ex.exp.CoPs.graph = struct('texture_dims', [101 101], 'size_mult', 1);
+ex.exp.CoPs.rew = struct('gauss_center_mode', 'discrete', ...
+    'gauss_center_positions_norm', [0.5 0.5; 0.25 0.25; 0.75 0.25; 0.25 0.75; 0.75 0.75]);
+expected = [76 26; 126 26; 76 76; 126 76];
+for quadrant = 1:4
+    ex.exp.CoPs.rew.gauss_center_idx = quadrant;
+    verifyEqual(testCase, getGaussianCenterPx(ex), expected(quadrant, :));
+    verifyEqual(testCase, getGaussianCenterPx(ex, struct()), expected(quadrant, :));
+end
+end
+
+function testRewardCenterFallbackPrefersResolvedContinuousCoordinates(testCase)
+ex.setup.screenRect = [0 0 201 101];
+ex.exp.CoPs.graph = struct('texture_dims', [101 101], 'size_mult', 1);
+ex.exp.CoPs.rew = struct('gauss_center_mode', 'continuous', ...
+    'gauss_center_coords', [0.6; 0.8], 'gauss_center_idx', 1, ...
+    'gauss_center_positions_norm', [0.5 0.5; 0.25 0.25]);
+verifyEqual(testCase, getGaussianCenterPx(ex), [111 81]);
+trial.gaussRewardCenterNorm = [0.25 0.25];
+verifyEqual(testCase, getGaussianCenterPx(ex, trial), [76 26]);
+ex.exp.CoPs.rew.gauss_center_mode = 'discrete';
+verifyEqual(testCase, getGaussianCenterPx(ex), [111 81]);
+end
+
+function testLegacyRewardCenterFallbackKeepsFivePositionIndices(testCase)
+ex.setup.screenRect = [0 0 201 101];
+ex.exp.CoPs.graph = struct('texture_dims', [101 101], 'size_mult', 1);
+ex.exp.CoPs.rew = struct('gauss_center_idx', 4, ...
+    'gauss_center_positions_norm', [0.5 0.5; 0.25 0.25; 0.75 0.25; 0.25 0.75; 0.75 0.75]);
+verifyEqual(testCase, getGaussianCenterPx(ex), [76 76]);
+end
+
 function testRealGazeHeatRunsWithoutAnalysisTreeOrHardware(testCase)
 ex.setup = struct('screenRect', [0 0 800 600], 'monitorWidth', 40, ...
     'viewingDistance', 60, 'horEyeSign', 1, 'adc', struct('Rate', 1000));

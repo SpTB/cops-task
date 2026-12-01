@@ -2,7 +2,9 @@ function info = getCoPsTrialBlockInfox(ex)
 % Describe CoPs trial block counts and indices.
 
 mainN = localNonnegativeRound(localNestedNumeric(ex, {'exp', 'nreps'}, 0));
-tutN = localNonnegativeRound(localNestedNumeric(ex, {'exp', 'CoPs', 'tut', 'nreps'}, 0));
+% Legacy corner-biased tutorials are disabled, including saved tut.nreps values.
+% Instruction practice below retains its separate plan and numbering.
+tutN = 0;
 purN = localNonnegativeRound(localNestedNumeric(ex, {'exp', 'CoPs', 'pur', 'nreps'}, 0));
 preN = localNonnegativeRound(getCoPsPreTrialCountx(ex));
 purPriority = localNestedLogical(ex, {'exp', 'CoPs', 'pur', 'priority'}, true);

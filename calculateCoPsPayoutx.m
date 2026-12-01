@@ -1,5 +1,5 @@
 function payout = calculateCoPsPayoutx(trials,pay)
-% Convert mean earned points to a bonus scaled by eligible trial count.
+% Convert mean earned points to a bonus using the configured session cap mode.
 % Both endpoints are exact; 'logit' denotes a normalized inverse-logit curve.
 pay = resolveCoPsPayx(pay);
 [total,points,mask] = getCoPsEarnedPointsx(trials);
@@ -16,7 +16,7 @@ end
 fraction = max(0,min(1,fraction));
 cap = getCoPsBonusCapx(n,pay);
 capCents = cap.maxBonusCents;
-% Keep fractional cents in the scaled cap until performance is applied.
+% Keep fractional cents in the cap until performance is applied.
 rawCents = fraction*cap.maxBonusDollarsUnrounded*100;
 % Correct only floating-point error at exact cents before flooring.
 if abs(rawCents-round(rawCents)) <= 16*eps(max(1,abs(rawCents)))

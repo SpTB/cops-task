@@ -509,6 +509,23 @@ verifyEqual(testCase,ex.quit,4);
 verifyFalse(testCase,ex.Trials(2).pauseCalibrationRequested);
 end
 
+function testFixedModeEarlyExitKeepsFullSessionCap(testCase)
+ex=fixture();
+ex.exp.CoPs.pay.mode='fixed';
+ex.exp.CoPs.pay.max_bonus_dollar=20;
+ex.Trials(1).times.reward=1:14;
+ex.Trials(2).times.reward=1:14;
+ex.Trials(3).times.reward=1:500;
+ex.Trials(3).trialCompleted=false;
+ex.j=4; ex.finish=120; ex.quit=4;
+ex=finalizeSession(testCase,ex);
+verifyEqual(testCase,[ex.Payout.nTrials ex.Payout.totalPoints ex.Payout.bonusDollars],[2 28 10]);
+verifyEqual(testCase,ex.Payout.maxBonusDollars,20);
+verifyEqual(testCase,ex.Payout.config.mode,'fixed');
+verifySubstring(testCase,ex.Outro.text,'Bonus earned: $10.00');
+verifyTrue(testCase,ex.Outro.endedEarly);
+end
+
 function testEarlyF4After100PaidTrialsSavesAndShowsActualBonus(testCase)
 global COPS_FEEDBACK_TEST
 ex=fixture();
@@ -709,7 +726,7 @@ end
 function ex = fixture()
 ex = struct('j', 3, 'finish', 3, 'quit', 0, 'totalPoints', 6);
 ex.exp.CoPs.ctl.advance_trial_with_space = true;
-ex.exp.CoPs.pay = resolveCoPsPayx();
+ex.exp.CoPs.pay = resolveCoPsPayx(struct('mode','per_hour'));
 ex.exp.CoPs.fbOn = false;
 ex.exp.CoPs.rew = struct('points_feedback_on', true, ...
     'points_feedback_text_size', 48, 'points_feedback_decimals', 0);

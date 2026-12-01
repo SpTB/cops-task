@@ -129,9 +129,11 @@ draws=COPS_INSTRUCTIONS_TEST.flips{1};
 verifyNumElements(testCase,draws,2);
 verifyEqual(testCase,[draws{1}.style draws{2}.style],[0 1]);
 verifyEqual(testCase,draws{2}.text,'Press the SPACE BAR to begin.');
-verifySubstring(testCase,draws{1}.text,'up to $0.41 for this session.');
-verifyEqual(testCase,ex.Instructions.max_bonus_dollar,0.41);
-verifyEqual(testCase,ex.Instructions.hourly_max_bonus_dollar,25);
+verifySubstring(testCase,draws{1}.text,'up to $25 for this session.');
+verifyEqual(testCase,ex.Instructions.max_bonus_dollar,25);
+verifyEqual(testCase,ex.Instructions.pay_mode,'fixed');
+verifyEqual(testCase,ex.Instructions.configured_max_bonus_dollar,25);
+verifyEmpty(testCase,ex.Instructions.hourly_max_bonus_dollar);
 verifyEqual(testCase,ex.Instructions.planned_paid_trials,3);
 verifyEqual(testCase,COPS_INSTRUCTIONS_TEST.style,7);
 verifyEqual(testCase,COPS_INSTRUCTIONS_TEST.size,42);
@@ -139,13 +141,35 @@ verifyTrue(testCase,ex.Instructions.acknowledged);
 verifyEqual(testCase,[ex.Instructions.on ex.Instructions.off],[101 102]);
 end
 
+function testFixedWelcomeCapIgnoresTrialCountForBothVersions(testCase)
+global COPS_INSTRUCTIONS_TEST
+for version={'short','long'}
+    for n=[0 3 90 360]
+        resetMock();
+        ex=fixture(); ex.exp.nreps=n;
+        ex.exp.CoPs.instr.version=version{1};
+        ex=showInstructions(testCase,ex);
+        verifySubstring(testCase,COPS_INSTRUCTIONS_TEST.flips{1}{1}.text,'up to $25 for this session.');
+        verifyEqual(testCase,ex.Instructions.max_bonus_dollar,25);
+        verifyEqual(testCase,ex.Instructions.pay_mode,'fixed');
+        verifyEqual(testCase,ex.Instructions.configured_max_bonus_dollar,25);
+        verifyEmpty(testCase,ex.Instructions.hourly_max_bonus_dollar);
+        verifyEqual(testCase,ex.Instructions.planned_paid_trials,n);
+    end
+end
+end
+
 function testWelcomeScalesSessionCapAndExcludesBothPracticeTrials(testCase)
 global COPS_INSTRUCTIONS_TEST
-for n=[90 180 360]
+for n=[0 90 180 360]
     resetMock();
     ex=fixture(); ex.exp.nreps=n; % instruction flow adds two unpaid practices
+    ex.exp.CoPs.pay.mode='per_hour';
     ex=showInstructions(testCase,ex);
     verifyEqual(testCase,ex.Instructions.max_bonus_dollar,25*n/180);
+    verifyEqual(testCase,ex.Instructions.pay_mode,'per_hour');
+    verifyEqual(testCase,ex.Instructions.configured_max_bonus_dollar,25);
+    verifyEqual(testCase,ex.Instructions.hourly_max_bonus_dollar,25);
     verifyEqual(testCase,ex.Instructions.planned_paid_trials,n);
     if n==90
         verifySubstring(testCase,COPS_INSTRUCTIONS_TEST.flips{1}{1}.text,'$12.50 for this session');
@@ -154,7 +178,7 @@ end
 end
 
 function testFormatterUsesExplicitSessionLength(testCase)
-[body,~,cap]=formatCoPsInstructionTextx(struct(),'welcome',struct(),90);
+[body,~,cap]=formatCoPsInstructionTextx(struct('mode','per_hour'),'welcome',struct(),90);
 verifySubstring(testCase,body,'up to $12.50 for this session.');
 verifyEqual(testCase,cap.maxBonusDollars,12.5);
 end
@@ -214,6 +238,33 @@ for dims=[1920 1080;1280 720;1080 1080]'
     verifyGreaterThanOrEqual(testCase,draws{1}.bounds(2),0);
     verifyLessThanOrEqual(testCase,draws{2}.bounds(4),dims(2));
 end
+end
+
+function testLegacyTutorialCountDoesNotChangeTaskOrInstructionPractice(testCase)
+ex=planningFixture();
+ex.exp.CoPs.tut.nreps=120;
+ex.exp.CoPs.pre.nreps=2;
+ex.exp.CoPs.pur.nreps=1;
+ex.exp.CoPs.pur.priority=true;
+info=getCoPsTrialBlockInfox(ex);
+verifyEqual(testCase,info.tutN,0);
+verifyEmpty(testCase,info.tutorialIdx);
+verifyEqual(testCase,info.pursuitIdx,1);
+verifyEqual(testCase,info.preIdx,2:3);
+verifyEqual(testCase,info.mainIdx,4:6);
+verifyEqual(testCase,getCoPsTotalRepsx(ex),6);
+
+ex.setup.instructionPractice=true;
+info=getCoPsTrialBlockInfox(ex);
+verifyEqual(testCase,info.instructionIdx,1:2);
+verifyEqual(testCase,getCoPsTotalRepsx(ex),2);
+ex.exp.CoPs.instr.version='long';
+ex.exp.CoPs.train.nreps=2;
+ex.setup.instructionPracticeCount=5;
+info=getCoPsTrialBlockInfox(ex);
+verifyEqual(testCase,info.instructionIdx,1:5);
+verifyEqual(testCase,getCoPsTotalRepsx(ex),5);
+verifyEmpty(testCase,info.tutorialIdx);
 end
 
 function testInstructionPracticeUsesSeparatePlan(testCase)
@@ -569,7 +620,7 @@ clear Screen DrawFormattedText readCoPsKeyboardx KbName WaitSecs refreshCoPsPrev
 end
 
 function testLongCopySplitsTrackingAndSwitchingAndExplainsTraining(testCase)
-[body,prompt]=formatCoPsInstructionTextx(struct(),'welcome',struct(),90,'long');
+[body,prompt]=formatCoPsInstructionTextx(struct('mode','per_hour'),'welcome',struct(),90,'long');
 verifySubstring(testCase,body,'practice trial with one target');
 verifySubstring(testCase,body,'$12.50 for this session');
 verifySubstring(testCase,body,'earn a point and hear a beep');
@@ -605,6 +656,7 @@ end
 
 function testLongSchedulesAndOverridesMatchAllTutorialsAndTraining(testCase)
 ex=planningFixture(); ex.exp.CoPs.instr.version='long';
+ex.exp.CoPs.train.nreps=10; % explicit fixture count, independent of task defaults
 ex.exp.CoPs.instr.targetVisibility=0.35;
 ex.exp.CoPs.graph.background_noise_lvl=[-1 0 5 1];
 ex.setup.instructionPractice=true;
@@ -725,8 +777,8 @@ end
 
 function testTrainDefaultsAndArraySchedulesAreIndependentOfTutorials(testCase)
 ex=planningFixture();
-verifyEqual(testCase,ex.exp.CoPs.train,struct('nreps',10,'visibility',1,'background_noise_lvl',1));
-verifyEqual(testCase,resolveCoPsTrainx(),ex.exp.CoPs.train);
+verifyEqual(testCase,ex.exp.CoPs.train,struct('nreps',5,'visibility',1,'background_noise_lvl',1));
+verifyEqual(testCase,resolveCoPsTrainx(),struct('nreps',10,'visibility',1,'background_noise_lvl',1));
 ex.exp.CoPs.instr.version='long';
 ex.exp.CoPs.train=struct('nreps',8,'visibility',[0.5 1 1 0.5], ...
     'background_noise_lvl',[-1 0 5 5]);

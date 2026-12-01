@@ -1,4 +1,4 @@
-function [stimTextures, targPositions, timingInfo] = makeStimulusCoPsx(setup, ctl, dirs, posT, graph, trialNo)
+function [stimTextures, targPositions, timingInfo] = makeStimulusCoPsx(setup, ctl, dirs, posT, graph, trialNo, blockNo)
 % creates Continuous Psychophysics stimuli for the experiment
 % based on syth_mask_test.m stimulus generation code
 % Restructured version for better integration with VSgui framework
@@ -9,6 +9,8 @@ function [stimTextures, targPositions, timingInfo] = makeStimulusCoPsx(setup, ct
 % dirs: directories with stimuli
 % posT: target positions structure
 % graph: graphical parameters
+% trialNo: optional trial number for progress output (default NaN)
+% blockNo: optional main-task block number for progress output (default NaN)
 %
 % outputs:
 % stimTextures: preloaded texture handles
@@ -22,6 +24,11 @@ function [stimTextures, targPositions, timingInfo] = makeStimulusCoPsx(setup, ct
 if nargin < 6 || isempty(trialNo)
     trialNo = NaN;
 end
+if nargin < 7 || isempty(blockNo)
+    blockNo = NaN;
+end
+hasBlockNumber = isnumeric(blockNo) && isreal(blockNo) && isscalar(blockNo) && ...
+    isfinite(blockNo) && blockNo >= 1 && blockNo == round(blockNo);
 
 % Initialize outputs
 totalTimer = tic;
@@ -564,9 +571,15 @@ for j = 1:nsteps+1 %add last image being same as first but with circles
     
     if mod(j, 100) == 0
         if isfinite(trialNo)
-            fprintf('Step %d/%d created (trial %d; bg %g; vis %g; %s)\n', ...
-                j, nsteps, trialNo, trial_log_background_noise_lvl, ...
-                trial_log_target_visibility, trial_log_run_phase);
+            if hasBlockNumber
+                fprintf('Step %d/%d created (block %d; trial %d; bg %g; vis %g; %s)\n', ...
+                    j, nsteps, blockNo, trialNo, trial_log_background_noise_lvl, ...
+                    trial_log_target_visibility, trial_log_run_phase);
+            else
+                fprintf('Step %d/%d created (trial %d; bg %g; vis %g; %s)\n', ...
+                    j, nsteps, trialNo, trial_log_background_noise_lvl, ...
+                    trial_log_target_visibility, trial_log_run_phase);
+            end
         else
             fprintf('Step %d/%d created\n', j, nsteps);
         end

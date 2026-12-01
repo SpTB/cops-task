@@ -27,13 +27,16 @@ end
 if isfield(config,'backgroundColor') && ~isempty(config.backgroundColor)
     ex.exp.CoPs.graph.solidBackgroundColor = config.backgroundColor;
 end
-% Select the existing center/corner presets explicitly so a daily cached or
-% free Gaussian center cannot override the requested recording landscape.
+% Pin the requested recording preset using the supported reward-center modes.
+ex.exp.CoPs.rew.gauss_center_mode = 'discrete';
 ex.exp.CoPs.rew.gauss_center_free = false;
-ex.exp.CoPs.rew.gauss_center_mode = 'manual';
-ex.exp.CoPs.rew.gauss_center_idx = config.rewardLandscape+1;
+ex.exp.CoPs.rew.gauss_center_idx = config.rewardLandscape;
 ex.exp.CoPs.rew.gauss_center_coords = ex.exp.CoPs.rew.gauss_center_positions_norm(config.rewardLandscape+1,:);
 if config.rewardLandscape == 0
+    ex.exp.CoPs.rew.gauss_center_mode = 'continuous';
+    ex.exp.CoPs.rew.gauss_center_continuous_range = [0 0];
+    ex.exp.CoPs.rew.gauss_center_free = true;
+    ex.exp.CoPs.rew.gauss_center_idx = [];
     ex.exp.CoPs.ctl.gauss_scalar = 1;
 end
 [~,hz] = resolveCoPsWaitSecs(ex);

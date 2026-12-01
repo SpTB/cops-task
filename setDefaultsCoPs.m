@@ -9,10 +9,11 @@ ctl.blockMeanTrials = 80;
 ctl.blockTransRange = 6; % integer block length: mean +/- range
 ctl.rewPeakDistFromPrev = 5; % minimum consecutive-peak distance in degrees
 
-pay.minPointsPerTrial = 3; % this average earns zero bonus; higher averages earn more
+pay.mode = 'fixed'; % 'fixed': session cap; 'per_hour': scale cap by paid trial count
+pay.minPointsPerTrial = 5; % this average earns zero bonus; higher averages earn more
 pay.maxPointsPerTrial = 25; % this average or higher earns the maximum bonus
-pay.max_bonus_dollar = 20; % maximum bonus per nominal hour (trials_per_hour paid trials)
-pay.trials_per_hour = 180; % trial-count reference for scaling the session bonus cap
+pay.max_bonus_dollar = 20; % maximum per session ('fixed') or nominal hour ('per_hour')
+pay.trials_per_hour = 180; % paid trials per nominal hour; scales the cap only in 'per_hour' mode
 pay.transform = 'linear'; % 'linear' or 'logit' (normalized inverse-logit / sigmoid)
 pay.logitSlope = 10; % steepness of the S-curve; used only for 'logit'
 
@@ -47,7 +48,7 @@ pre.nreps = 'all'; % numeric = total pre trials; 'all' = one trial per selected 
 pur.nreps = 0;ex.exp.nreps = 120; % used when jointBlocks=false
 
 %pur specific
-pur.threshold = 250;
+pur.threshold = 300;
 pur.speed = 12; % deg/sec
 pur.size = .25; % radius in deg
 pur.lenSec = 10; % fixed pursuit-trial duration
@@ -70,10 +71,10 @@ rew.threshold = 300;
 rew.threshold_noiseNull = 300;
 rew.threshold_noise0 = 300; % threshold for fixed-background (noise=0) trials
 %0.8402, 0.5661
-rew.gauss_center_free = true; % true: sample free [x y] center within current center radius
-rew.gauss_center_coords = [0.8099  0.6289]; % resolved [x y] normalized coords when gauss_center_free=true
-ctr.max_peak_dist_deg = 10; % max reward-peak eccentricity from image center, in visual degrees (8.77: where the original ones were)
-ctl.gauss_scalar = 2.25; % [1,max], ly:2.25; ka: 2.25 valid for multiplicative rewards
+rew.gauss_center_free = false; % derived from gauss_center_mode at setup/trial selection
+rew.gauss_center_coords = []; % resolved [x y] normalized reward-matrix coordinates
+ctr.max_peak_dist_deg = 10; % legacy drawRewPeak limit; continuous mode uses its range below
+ctl.gauss_scalar = 3; % [1,max], ly:2.25; ka: 2.25 valid for multiplicative rewards
 
 graph.background_noise_lvl = [-1,1,1,1,1,1];
 graph.target_mask_sigma_mult = 1; % multiplier on default Gaussian mask sigma (= graph.radius/3)
@@ -94,7 +95,7 @@ ctl.nsteps = 18*timing.waitHz; % controls length of trial
 graph.target_visibilityNull=1; %for no background
 %graph.targetVisibilityNull = graph.target_visibilityNull;
 graph.target_visibility0 =1;%[.2,.6, 1];%for fixed background linspace(.6, 1, 5);%[1,.8]; % [0,1] scales target/background blending without changing blend normalization
-graph.target_visibility =[1,.95,.9,.85,.8];%[1,.9,.8,.7,.6];
+graph.target_visibility =[1,.9,.8,.7,.6];%[1,.95,.9,.85,.8];
 graph.sequenceMode_vis = false; % true: target_visibility values are presented in listed order, cycling as needed
 
 ctl.target_num = 2; % scalar or vector; e.g. [1 2 2 2] gives 25% single-target trials
@@ -163,7 +164,7 @@ graph.radiusUnits = 'deg'; % 'deg' preserves the old visual angle; 'texturePx' u
 graph.radiusReferenceMonitorWidth = 38.5; % cm, previous rig calibration
 graph.radiusReferenceViewingDistance = 58; % cm
 graph.radiusReferenceScreenWidthPx = 1920;
-graph.radiusDeg = 1.614; % original was 1.614
+graph.radiusDeg = 1.8;%614; % original was 1.614
 % legacy:
 % graph.radiusDeg = graph.radius * graph.size_mult * ...
 %     atan((graph.radiusReferenceMonitorWidth / 2) / graph.radiusReferenceViewingDistance) * ...
@@ -175,13 +176,12 @@ rew.alwaysOnEyeInBounds = 0; % 'Lychee mode': reward as long as looking
 %rew.threshold = 250.0; % kaki: 250 on fixed; 200 on regular
 rew.accum_len_fp = 180; % number of frames relevant for reward accumulation. Currently set to 45, since 2 full time-steps =~ 48 (based on fi; will be larger when updating by ei!)
 rew.duration = 0.25; % in seconds
-rew.gauss_sigma = 3.5; % sd of the 2D reward landscape
+rew.gauss_sigma = 4; % sd of the 2D reward landscape
 rew.gauss_sigmaUnits = 'deg'; % runTrialTaskCoPsx resolves this to px for reward_mat
 rew.gauss_sigmaDeg = rew.gauss_sigma;
 
-% Gaussian reward center options (normalized in [0,1] of reward matrix):
-% center + 4 quadrant centers (not edge corners). In free mode, the maximum
-% distance from center is derived from these configured center positions.
+% Legacy center + quadrant positions retained for pursuit targets and movies.
+% Discrete reward indices are independent: 1=TL, 2=TR, 3=BL, 4=BR.
 rew.gauss_center_positions_norm = [ ...
     0.50, 0.50; ... % center (1)
     0.25, 0.25; ... % top-left quadrant (2)
@@ -190,8 +190,9 @@ rew.gauss_center_positions_norm = [ ...
     0.75, 0.75  ... % bottom-right quadrant (5)
     ];
 
-rew.gauss_center_mode = 'manual'; % 'random' or 'manual'
-rew.gauss_center_idx = 4; % used when mode='manual' and gauss_center_free=false (1=center by default)
+rew.gauss_center_mode = 'discrete'; % 'discrete' or 'continuous'; 'manual' is disabled
+rew.gauss_center_continuous_range = [7,10]; % [min max] distance from screen center, in degrees
+rew.gauss_center_idx = []; % resolved discrete quadrant (1=TL, 2=TR, 3=BL, 4=BR)
 rew.show_gauss_center_marker = 0; % draw marker at active Gaussian center on stimulus window
 rew.show_gauss_center_marker_overlay = 1; % draw green + at active Gaussian center on experimenter overlay
 rew.gauss_center_marker_psz = 10;
@@ -211,16 +212,15 @@ pos.dxmax2 = 0.1;
 pos.dymin2 = -0.1;
 pos.dymax2 = 0.1;
 
-% Tutorial mode (single target with corner-biased motion)
-tut.nreps = 0;%120;
+% Legacy corner-biased tutorial mode is disabled; instruction practice is separate.
+tut.nreps = 0; % retained for saved-setting compatibility; ignored by the trial plan
 tut.threshold = 250;
 tut.background_noise_lvl = 0; % only for tutorial
 
 tut.inplace = 0; % true: immovable target (for fixation)
 tut.corner_mode = 'sequence'; % 'random', 'fixed', or 'sequence'
 tut.corner_idx = 1; % used when corner_mode='fixed' (1=TL,2=TR,3=BL,4=BR)
-presequence = [repmat(rew.gauss_center_idx,1,2), setdiff(2:5,rew.gauss_center_idx)];
-tut.corner_sequence = presequence(randperm(numel(presequence))); % used when corner_mode='sequence', wraps across trials
+tut.corner_sequence = []; % legacy tutorial mode is disabled
 tut.corner_idx = 1; % used when corner_mode='fixed' (1=TL,2=TR,3=BL,4=BR)
 tut.bias_strength = 0.2; % attraction to selected corner [0..1]
 tut.jitter_std = 0.03; % zrandom jitter around biased walk
