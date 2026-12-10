@@ -1,17 +1,17 @@
-function ex = setDefaultsCoPs(ex)
+        function ex = setDefaultsCoPs(ex)
 
 ex.exp.CoPs.instrOn = 1; % instruction pages, tutorials, and optional training
-ex.exp.CoPs.fbOn = true; % optional participant feedback screen after the bonus summary
+ex.exp.CoPs.fbOn = false; % optional participant feedback screen after the bonus summary
 % Reward-peak blocks, shared with main's rewSwitches task.
 ctl.jointBlocks = true; % false keeps one center and uses exp.nreps
-ctl.numBlocks = 2;
-ctl.blockMeanTrials = 80;
-ctl.blockTransRange = 6; % integer block length: mean +/- range
+ctl.numBlocks = 1;
+ctl.blockMeanTrials = 160 ;
+ctl.blockTransRange = 0;   % integer block length: mean +/- range
 ctl.rewPeakDistFromPrev = 5; % minimum consecutive-peak distance in degrees
 
 pay.mode = 'fixed'; % 'fixed': session cap; 'per_hour': scale cap by paid trial count
 pay.minPointsPerTrial = 5; % this average earns zero bonus; higher averages earn more
-pay.maxPointsPerTrial = 25; % this average or higher earns the maximum bonus
+pay.maxPointsPerTrial = 20; % this average or higher earns the maximum bonus
 pay.max_bonus_dollar = 20; % maximum per session ('fixed') or nominal hour ('per_hour')
 pay.trials_per_hour = 180; % paid trials per nominal hour; scales the cap only in 'per_hour' mode
 pay.transform = 'linear'; % 'linear' or 'logit' (normalized inverse-logit / sigmoid)
@@ -20,7 +20,7 @@ pay.logitSlope = 10; % steepness of the S-curve; used only for 'logit'
 %instruction/training settings
 instr.version = 'long'; % 'short' retains the original two-tutorial flow
 instr.targetVisibility = 1; % contrast of dynamic-background tutorial and training targets
-train.nreps = 5; % unpaid training trials after the long-version tutorials; 0 skips training
+train.nreps = 5        ; % unpaid training trials aft er the long-version tutorials; 0 skips training
 train.visibility = 1; % scalar or array of target texture mixing levels (legacy ctl.coherence)
 train.background_noise_lvl = 1; % scalar or array: -1 none, 0 static, positive dynamic noise level
 
@@ -31,7 +31,7 @@ ctl.between_trial_pause_range = 3; % integer +/- range (5 +/- 1 gives 4, 5, or 6
 sync.mode = 'binary'; % saved frame-by-frame code; 'goPulse' = onset only; 'off' = disabled
 sync.framesPerBit = 1; % 1 = one code bit per refresh, 2 = half the display refresh rate
 sync.seed = 1; % nonzero 15-bit LFSR state; independent of stimulus RNG
-sync.sequence = []; % optional pregenerated 0/1 vector; [] generates 32767 bits once per run
+sync.sequence = []; % optional pregenerated 0/1 vector; []          generates 32767 bits once per run
 sync.preambleSec = 0.1; % retain the GO onset marker before the binary code
 sync.gapSec = 0.05; % black separation between marker and code
 sync.physicalChannel = 0; % zero-based DataPixx input; confirmed photodiode wiring
@@ -95,7 +95,7 @@ ctl.nsteps = 18*timing.waitHz; % controls length of trial
 graph.target_visibilityNull=1; %for no background
 %graph.targetVisibilityNull = graph.target_visibilityNull;
 graph.target_visibility0 =1;%[.2,.6, 1];%for fixed background linspace(.6, 1, 5);%[1,.8]; % [0,1] scales target/background blending without changing blend normalization
-graph.target_visibility =[1,.9,.8,.7,.6];%[1,.95,.9,.85,.8];
+graph.target_visibility =[1,.8,.6];%[1,.95,.9,.85,.8];
 graph.sequenceMode_vis = false; % true: target_visibility values are presented in listed order, cycling as needed
 
 ctl.target_num = 2; % scalar or vector; e.g. [1 2 2 2] gives 25% single-target trials
@@ -123,7 +123,7 @@ ctl.randomize_start_pos = 1; % randomize initial target angle while preserving c
 % dirs.test_folder = '/home/vpixx/test1_water_dep.jpg/';  % Will need to be set to actual stimulus folder
 ctl.circle_target_loc = 0; % draws circles around targets during the trial
 ctl.circle_target_loc_overlay = 1; %overlay only 
-ctl.max_dist_mult = 2.5; % multiplier for calculating max distance (max_dist*r*size_mult)
+ctl.max_dist_mult = 3; % multiplier for calculating max distance (max_dist*r*size_mult)
 ctl.independent_accumulation = false; % if true, each target has its own reward accumulator
 ctl.coherence =1;%[.95,.65,.35];%linspace(.05,.95,19);%[.5,.7]; % target coherence; 1 uses full/, values <1 use mixXX/ folders
 

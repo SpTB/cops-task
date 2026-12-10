@@ -81,7 +81,7 @@ arguments
     options.photodiodeRecord (1,1) logical = false
     options.photodiodeTailSecs (1,:) double {mustBeNonnegative,mustBeFinite} = []
     options.photodiodeChannel (1,:) double {mustBeInteger, mustBeNonnegative, mustBeFinite, mustBeLessThanOrEqual(options.photodiodeChannel,15)} = []
-    options.photodiodeSampleRate (1,1) double {mustBeInteger, mustBePositive, mustBeFinite, mustBeLessThanOrEqual(options.photodiodeSampleRate,200000)} = 500
+    options.photodiodeSampleRate (1,1) double {mustBeInteger, mustBePositive, mustBeFinite, mustBeLessThanOrEqual(options.photodiodeSampleRate,200000)} = 2000
     options.filePrefix (1,1) string = ""
     options.stimulusDir (1,1) string {mustBeStimulusDirectoryOrEmpty} = ""
     options.keyboardMode (1,1) string {mustBeMember(options.keyboardMode, ["auto","shared","separate"])} = "shared" %"auto"
