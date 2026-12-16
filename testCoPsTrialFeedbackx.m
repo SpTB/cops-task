@@ -33,6 +33,12 @@ writeMock(mockDir, 'DrawFormattedText', [
     "global COPS_FEEDBACK_TEST"
     "COPS_FEEDBACK_TEST.messages{end+1} = message;"
     "end"]);
+writeMock(mockDir, 'DrawFormattedText2', [
+    "function DrawFormattedText2(message,varargin)"
+    "global COPS_FEEDBACK_TEST"
+    "COPS_FEEDBACK_TEST.styledMessages{end+1} = message;"
+    "COPS_FEEDBACK_TEST.messages{end+1} = regexprep(message,'<[^>]+>','');"
+    "end"]);
 writeMock(mockDir, 'refreshCoPsPreviewWindowx', [
     "function changed = refreshCoPsPreviewWindowx(setup)"
     "global COPS_FEEDBACK_TEST"
@@ -78,7 +84,7 @@ end
 
 function teardownOnce(testCase)
 path(testCase.TestData.originalPath);
-clear Screen DrawFormattedText refreshCoPsPreviewWindowx readCoPsKeyboardx KbName WaitSecs GetMouse notifyCoPsQuestionx
+clear Screen DrawFormattedText DrawFormattedText2 refreshCoPsPreviewWindowx readCoPsKeyboardx KbName WaitSecs GetMouse notifyCoPsQuestionx
 mockDir = testCase.TestData.mockDir;
 assert(strcmp(fileparts(mockDir), fileparts(tempname)), ...
     'Refusing to remove a mock directory outside the temporary folder.');
@@ -89,7 +95,7 @@ end
 function setup(~)
 global COPS_FEEDBACK_TEST
 COPS_FEEDBACK_TEST = struct('textSize', 24, 'backgrounds', [], 'flips', 0, ...
-    'messages', {{}}, 'refreshes', 0, 'resizeAt', [], 'polls', 0, ...
+    'messages', {{}}, 'styledMessages', {{}}, 'refreshes', 0, 'resizeAt', [], 'polls', 0, ...
     'spaces', [false true false], 'quitAt', [], 'keyboardSetups', {{}}, ...
     'focus', true, 'focusQueries', 0, 'questionAt', [], 'calibrationAt', [], 'enterAt', [], 'questions', 0, ...
     'checkpointFile','','checkpoints',{{}},'failFlip',false);
@@ -175,7 +181,7 @@ ex.totalPoints = 4;
 ex.exp.CoPs.pauseSchedule.afterTrial(2) = true;
 ex = showFeedback(testCase, ex);
 verifyEqual(testCase, COPS_FEEDBACK_TEST.messages, ...
-    {sprintf('Block average: 2.00 points per trial\n\nTotal: 4 points\n\nPress SPACE to continue')});
+    {sprintf('Block average: 2.00 points per trial\nTotal: 4 points\n\nPress SPACE to continue')});
 verifyEqual(testCase, [ex.Trials(2).pointsFeedbackOn ex.Trials(2).pointsFeedbackOff], [101 102]);
 verifyFalse(testCase, ex.Trials(2).endScreenAcknowledged);
 end
@@ -195,9 +201,11 @@ ex.setup.leaderboard.scores = table([1; repmat(2,5,1)], ...
     'VariableNames',{'trialCount','pointsPerTrial'});
 ex = showFeedback(testCase,ex);
 verifyEqual(testCase,COPS_FEEDBACK_TEST.messages, ...
-    {sprintf(['Block average: 2.00 points per trial\n\nTotal: 8 points\n\n' ...
-    'Leaderboard through 2 trials\nYour rank: 3 of 6 (4.00 points per trial)\n' ...
-    'Top scores: 6.00, 5.00, 4.00\nHistorical average: 3.40 points per trial\n\nPress SPACE to continue'])});
+    {sprintf(['Block average: 2.00 points per trial\nTotal: 8 points\n\n' ...
+    'Leaderboard through 2 trials\nYour rank: 3 of 6\n' ...
+    'Top scores: 6.00, 5.00, 4.00\nParticipant average: 3.40 points per trial\n\nPress SPACE to continue'])});
+verifySubstring(testCase,COPS_FEEDBACK_TEST.styledMessages{1}, ...
+    sprintf('<b><size=58>Your rank: 3 of 6\nTop scores: 6.00, 5.00, 4.00<size><b>'));
 stats = ex.Trials(4).leaderboard;
 verifyEqual(testCase,[stats.trialCount stats.rank stats.fieldSize stats.pointsPerTrial],[2 3 6 4]);
 verifyEqual(testCase,stats.topScores,[6;5;4.001]);
@@ -225,7 +233,7 @@ ex.setup.leaderboard.scores = table(1,3, ...
     'VariableNames',{'trialCount','pointsPerTrial'});
 ex = showFeedback(testCase,ex);
 verifyEqual(testCase,COPS_FEEDBACK_TEST.messages, ...
-    {sprintf('Block average: 2.00 points per trial\n\nTotal: 4 points\n\nPress SPACE to continue')});
+    {sprintf('Block average: 2.00 points per trial\nTotal: 4 points\n\nPress SPACE to continue')});
 verifyFalse(testCase,isfield(ex.Trials,'leaderboard'));
 end
 
@@ -257,7 +265,7 @@ ex.Trials(1).pointsEarned = 2.9;
 ex.Trials(2).pointsEarned = 2.9;
 ex = showFeedback(testCase, ex);
 verifyEqual(testCase, COPS_FEEDBACK_TEST.messages, ...
-    {sprintf('Block average: 2.00 points per trial\n\nTotal: 4 points\n\nPress SPACE to continue')});
+    {sprintf('Block average: 2.00 points per trial\nTotal: 4 points\n\nPress SPACE to continue')});
 verifyEqual(testCase, ex.totalPoints, 5.8);
 end
 

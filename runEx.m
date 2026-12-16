@@ -73,7 +73,7 @@ arguments
     options.soundOn (1,1) logical = true
     options.showEndScreen (1,1) logical = true % false for unattended diagnostics
     options.participantFeedback (1,:) logical = [] % [] uses ex.exp.CoPs.fbOn
-    options.leaderboardFile (1,1) string = "" % Optional score-only reference CSV
+    options.leaderboardFile (1,1) string = "leaderboard-v2.csv" % Optional score-only reference CSV
     options.instrOn (1,:) logical = [] % [] uses setDefaultsCoPs; explicit true/false overrides
     options.instrVersion (1,1) string {mustBeMember(options.instrVersion,["","short","long"])} = ""
     options.jointBlocks (1,:) logical = [] % [] uses profile defaults; true overrides testTrials

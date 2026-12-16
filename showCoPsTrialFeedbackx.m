@@ -76,7 +76,7 @@ elseif showPoints
     if ~isempty(blockTrials), blockAverage = mean(earnedPoints(blockTrials)); end
     averageDecimals = max(2,decimals);
     averageFormat = ['%.' num2str(averageDecimals) 'f'];
-    feedbackText = sprintf(['Block average: ' averageFormat ' points per trial\n\nTotal: ' numberFormat ...
+    feedbackText = sprintf(['Block average: ' averageFormat ' points per trial\nTotal: ' numberFormat ...
         ' points'], blockAverage, totalPoints);
     if isfield(ex.setup,'leaderboard')
         trialCount = nnz(countsForSession);
@@ -92,16 +92,16 @@ elseif showPoints
                 topScores,'UniformOutput',false),', ');
             historicalAverage = mean(peerScores);
             feedbackText = sprintf(['%s\n\nLeaderboard through %d trials\n' ...
-                'Your rank: %d of %d (%s points per trial)\nTop scores: %s\n' ...
-                'Historical average: %s points per trial'],feedbackText,trialCount,rank, ...
-                fieldSize,sprintf(averageFormat,average),topText, ...
+                'Your rank: %d of %d\nTop scores: %s\n' ...
+                'Participant average: %s points per trial'],feedbackText,trialCount,rank, ...
+                fieldSize,topText, ...
                 sprintf(averageFormat,historicalAverage));
             ex.Trials(ex.j).leaderboard = struct('trialCount',trialCount,'rank',rank, ...
                 'fieldSize',fieldSize,'pointsPerTrial',average,'topScores',topScores, ...
                 'historicalAverage',historicalAverage);
             if isfield(ex.setup,'screenRect') && ~isempty(ex.setup.screenRect)
                 windowSize = ex.setup.screenRect(3:4) - ex.setup.screenRect(1:2);
-                textSize = max(1,floor(min([textSize windowSize(1)/32 windowSize(2)/15])));
+                textSize = max(1,floor(min([textSize windowSize(1)/32 windowSize(2)/18])));
             end
         end
     end
@@ -115,7 +115,7 @@ window = setup.window;
 oldTextSize = Screen('TextSize', window);
 Screen('TextSize', window, textSize);
 Screen('FillRect', window, backgroundColor);
-DrawFormattedText(window, feedbackText, 'center', 'center', ex.idx.white, [], [], [], 1.5);
+drawFeedbackTextLocal(window,feedbackText,ex.idx.white,textSize);
 drawCoPsIdleSyncx(ex);
 refreshCoPsPreviewWindowx(setup);
 feedbackOn = Screen('Flip', window);
@@ -155,8 +155,23 @@ function redrawLocal(ex,backgroundColor,feedbackText,textSize,oldTextSize)
 window = ex.setup.window;
 Screen('FillRect',window,backgroundColor);
 Screen('TextSize',window,textSize);
-DrawFormattedText(window,feedbackText,'center','center',ex.idx.white,[],[],[],1.5);
+drawFeedbackTextLocal(window,feedbackText,ex.idx.white,textSize);
 drawCoPsIdleSyncx(ex);
 Screen('TextSize',window,oldTextSize);
 Screen('Flip',window);
+end
+
+function drawFeedbackTextLocal(window,text,white,textSize)
+if contains(text,'Top scores: ')
+    % DrawFormattedText2 supports inline styles and restores the font state.
+    % Emphasize the rank and top scores together as one centered section.
+    markup = sprintf('<b><size=%d>$1<size><b>', ...
+        max(1,round(textSize*1.2)));
+    styledText = regexprep(text,'(Your rank: [^\n]+\nTop scores: [^\n]+)',markup);
+    DrawFormattedText2(styledText,'win',window,'sx','center','sy','center', ...
+        'xalign','center','yalign','center','xlayout','center', ...
+        'baseColor',white,'vSpacing',1.25,'resetStyle',true);
+else
+    DrawFormattedText(window,text,'center','center',white,[],[],[],1.5);
+end
 end
