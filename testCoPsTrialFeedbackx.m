@@ -180,6 +180,55 @@ verifyEqual(testCase, [ex.Trials(2).pointsFeedbackOn ex.Trials(2).pointsFeedback
 verifyFalse(testCase, ex.Trials(2).endScreenAcknowledged);
 end
 
+function testLeaderboardUsesCumulativeScoreAtTheSameEligibleTrialCount(testCase)
+global COPS_FEEDBACK_TEST
+ex = fixture();
+ex.j = 4;
+ex.finish = 5;
+ex.Trials = repmat(ex.Trials(1),1,5);
+ex.Trials(1).times.reward = 1:6;
+ex.Trials(2).trialCompleted = false;
+ex.Trials(3).pointsCountTowardTotal = false;
+ex.exp.CoPs.pauseSchedule.afterTrial = [false false true true false];
+ex.setup.leaderboard.scores = table([1; repmat(2,5,1)], ...
+    [100; 6; 5; 4.001; ones(2,1)], ...
+    'VariableNames',{'trialCount','pointsPerTrial'});
+ex = showFeedback(testCase,ex);
+verifyEqual(testCase,COPS_FEEDBACK_TEST.messages, ...
+    {sprintf(['Block average: 2.00 points per trial\n\nTotal: 8 points\n\n' ...
+    'Leaderboard through 2 trials\nYour rank: 3 of 6 (4.00 points per trial)\n' ...
+    'Top scores: 6.00, 5.00, 4.00\nHistorical average: 3.40 points per trial\n\nPress SPACE to continue'])});
+stats = ex.Trials(4).leaderboard;
+verifyEqual(testCase,[stats.trialCount stats.rank stats.fieldSize stats.pointsPerTrial],[2 3 6 4]);
+verifyEqual(testCase,stats.topScores,[6;5;4.001]);
+verifyEqual(testCase,stats.historicalAverage,3.4002,'AbsTol',1e-12);
+end
+
+function testLeaderboardShowsRankWithOneHistoricalScore(testCase)
+global COPS_FEEDBACK_TEST
+ex = fixture();
+ex.j = 2;
+ex.exp.CoPs.pauseSchedule.afterTrial(2) = true;
+ex.setup.leaderboard.scores = table(2,3, ...
+    'VariableNames',{'trialCount','pointsPerTrial'});
+showFeedback(testCase,ex);
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Your rank: 2 of 2');
+verifySubstring(testCase,COPS_FEEDBACK_TEST.messages{1},'Top scores: 3.00, 2.00');
+end
+
+function testLeaderboardHidesRankWhenTheTrialCountHasNoHistoricalScores(testCase)
+global COPS_FEEDBACK_TEST
+ex = fixture();
+ex.j = 2;
+ex.exp.CoPs.pauseSchedule.afterTrial(2) = true;
+ex.setup.leaderboard.scores = table(1,3, ...
+    'VariableNames',{'trialCount','pointsPerTrial'});
+ex = showFeedback(testCase,ex);
+verifyEqual(testCase,COPS_FEEDBACK_TEST.messages, ...
+    {sprintf('Block average: 2.00 points per trial\n\nTotal: 4 points\n\nPress SPACE to continue')});
+verifyFalse(testCase,isfield(ex.Trials,'leaderboard'));
+end
+
 function testFinalTotalExcludesFractionalProgress(testCase)
 global COPS_FEEDBACK_TEST
 ex = fixture();

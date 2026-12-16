@@ -74,10 +74,38 @@ elseif showPoints
     blockTrials = blockTrials(countsForSession(blockTrials));
     blockAverage = 0;
     if ~isempty(blockTrials), blockAverage = mean(earnedPoints(blockTrials)); end
-    averageFormat = ['%.' num2str(max(2,decimals)) 'f'];
+    averageDecimals = max(2,decimals);
+    averageFormat = ['%.' num2str(averageDecimals) 'f'];
     feedbackText = sprintf(['Block average: ' averageFormat ' points per trial\n\nTotal: ' numberFormat ...
-        ' points\n\nPress SPACE to continue'], ...
-        blockAverage, totalPoints);
+        ' points'], blockAverage, totalPoints);
+    if isfield(ex.setup,'leaderboard')
+        trialCount = nnz(countsForSession);
+        reference = ex.setup.leaderboard.scores;
+        peerScores = reference.pointsPerTrial(reference.trialCount == trialCount);
+        if ~isempty(peerScores)
+            average = totalPoints / trialCount;
+            rank = 1 + nnz(round(peerScores,averageDecimals) > round(average,averageDecimals));
+            fieldSize = numel(peerScores) + 1;
+            rankedScores = sort([peerScores; average],'descend');
+            topScores = rankedScores(1:min(3,fieldSize));
+            topText = strjoin(arrayfun(@(score) sprintf(averageFormat,score), ...
+                topScores,'UniformOutput',false),', ');
+            historicalAverage = mean(peerScores);
+            feedbackText = sprintf(['%s\n\nLeaderboard through %d trials\n' ...
+                'Your rank: %d of %d (%s points per trial)\nTop scores: %s\n' ...
+                'Historical average: %s points per trial'],feedbackText,trialCount,rank, ...
+                fieldSize,sprintf(averageFormat,average),topText, ...
+                sprintf(averageFormat,historicalAverage));
+            ex.Trials(ex.j).leaderboard = struct('trialCount',trialCount,'rank',rank, ...
+                'fieldSize',fieldSize,'pointsPerTrial',average,'topScores',topScores, ...
+                'historicalAverage',historicalAverage);
+            if isfield(ex.setup,'screenRect') && ~isempty(ex.setup.screenRect)
+                windowSize = ex.setup.screenRect(3:4) - ex.setup.screenRect(1:2);
+                textSize = max(1,floor(min([textSize windowSize(1)/32 windowSize(2)/15])));
+            end
+        end
+    end
+    feedbackText = sprintf('%s\n\nPress SPACE to continue',feedbackText);
 else
     feedbackText = 'Press SPACE to start the next trial';
 end

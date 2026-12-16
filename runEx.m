@@ -38,6 +38,7 @@ function ex = runEx(eyeStr, varargin)
 %   runEx('t', 0, keyboardMode="shared") % explicitly use shared-keyboard controls
 % Separate keyboards require Linux/X11. Explicit device IDs override rig defaults.
 %   runEx('test1', fullscreen=false)  % use a window with test1 settings
+%   runEx('h', leaderboardFile="/path/to/reference-v1.csv")
 % overlayOn can be the second positional argument or a name-value option
 % for every mode. The name-value option takes precedence when both are given.
 
@@ -72,6 +73,7 @@ arguments
     options.soundOn (1,1) logical = true
     options.showEndScreen (1,1) logical = true % false for unattended diagnostics
     options.participantFeedback (1,:) logical = [] % [] uses ex.exp.CoPs.fbOn
+    options.leaderboardFile (1,1) string = "" % Optional score-only reference CSV
     options.instrOn (1,:) logical = [] % [] uses setDefaultsCoPs; explicit true/false overrides
     options.instrVersion (1,1) string {mustBeMember(options.instrVersion,["","short","long"])} = ""
     options.jointBlocks (1,:) logical = [] % [] uses profile defaults; true overrides testTrials
@@ -105,6 +107,11 @@ pixOn = dependencies.pixOn;
 eyeOn = dependencies.eyeOn;
 rewOn = dependencies.rewOn;
 
+leaderboard = [];
+if strlength(options.leaderboardFile) > 0 && ~recordingEnabled
+    leaderboard = loadCoPsLeaderboardx(options.leaderboardFile);
+end
+
 % close any display left by a previous run before resetting hardware handles
 closeCoPsDisplayx();
 if dependencies.datapixxOn
@@ -114,6 +121,7 @@ if dependencies.eyelinkOn
     Eyelink('Shutdown');
 end
 ex = struct();
+if ~isempty(leaderboard), ex.setup.leaderboard = leaderboard; end
 if dependencies.datapixxOn && ~Datapixx('Open')
     initDatapixx(ex);
 end
