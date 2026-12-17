@@ -15,8 +15,7 @@ if ~isempty(ex.Trials) && isfield(ex.Trials,'betweenTrialBackgroundGray') && ...
         ~isempty(ex.Trials(end).betweenTrialBackgroundGray)
     color = ex.Trials(end).betweenTrialBackgroundGray;
 end
-prompt = sprintf(['What worked well? What was confusing, difficult, or uncomfortable?\n\n' ...
-    'Did you notice anything about the task that wasn''t explicitly explained?']);
+prompt = sprintf(['Please provide feedback about the experiment.\n\nWhat was your strategy for scoring more points?']);
 response = struct('prompt',prompt,'text','','submitted',false,'skipped',false, ...
     'on',NaN,'off',NaN,'keyboardDevice',device);
 oldSize = Screen('TextSize',window);
